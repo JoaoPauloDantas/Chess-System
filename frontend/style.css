@@ -237,6 +237,7 @@ main {
 
 .square.selected img {
     transform: scale(1.06);
+    animation: levantar 0.14s ease-out;
 }
 
 /* Coordenadas (a–h e 1–8) */
@@ -270,6 +271,7 @@ main {
 /* Bolinha de movimento: cresce junto com a casa */
 .square.possible-move::after {
     content: "";
+    animation: surgir 0.16s ease-out;
     position: absolute;
     z-index: 2;
     width: 30%;
@@ -285,6 +287,19 @@ main {
     height: 90%;
     background: none;
     box-shadow: inset 0 0 0 5px rgba(30, 30, 30, 0.3);
+}
+
+@keyframes surgir {
+    from {
+        transform: scale(0.3);
+        opacity: 0;
+    }
+}
+
+@keyframes levantar {
+    from {
+        transform: scale(1);
+    }
 }
 
 .square.threatened {
@@ -481,6 +496,153 @@ main {
     background-color: #3a3842;
 }
 
+/* ---------- Nova partida / salvar ---------- */
+.acoes-partida {
+    display: flex;
+    gap: 8px;
+}
+
+.acoes-partida button {
+    flex: 1;
+}
+
+#salvarJogadas {
+    min-height: 44px;
+    padding: 10px 12px;
+    border: none;
+    border-radius: 8px;
+    background-color: var(--laranja);
+    color: #1b1b20;
+    font-weight: 600;
+    font-size: 15px;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+#salvarJogadas[hidden] {
+    display: none;
+}
+
+/* ---------- Janelas (promoção e fim de partida) ---------- */
+.janela {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background-color: rgba(10, 10, 14, 0.6);
+    animation: escurecer 0.18s ease-out;
+}
+
+.janela[hidden] {
+    display: none;
+}
+
+.janela-caixa {
+    width: min(100%, 380px);
+    padding: 22px 20px 16px;
+    border: 1px solid var(--linha);
+    border-radius: 14px;
+    background-color: var(--cartao);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    text-align: center;
+    animation: subir-janela 0.22s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.janela-caixa h2 {
+    margin: 0 0 6px;
+    font-size: 20px;
+}
+
+.janela-texto {
+    margin: 0 0 16px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--apagado);
+}
+
+.janela-botoes {
+    display: grid;
+    gap: 8px;
+}
+
+.janela-botoes button,
+.opcao-promocao {
+    min-height: 46px;
+    padding: 10px 14px;
+    border: 1px solid var(--linha);
+    border-radius: 8px;
+    background-color: var(--cartao-claro);
+    color: var(--texto);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color 0.2s, border-color 0.2s;
+}
+
+.janela-botoes .botao-principal {
+    border-color: var(--laranja);
+    background-color: var(--laranja);
+    color: #1b1b20;
+}
+
+.janela-dica {
+    margin: 12px 0 4px;
+    font-size: 12px;
+    color: var(--apagado);
+}
+
+.janela-link {
+    margin-top: 6px;
+    padding: 8px;
+    border: none;
+    background: none;
+    color: var(--apagado);
+    font-size: 13px;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+/* Peças da promoção */
+.opcoes-promocao {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin: 14px 0 6px;
+}
+
+.opcao-promocao {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 10px 4px 8px;
+    background-color: #eadeca;
+    color: #1b1b20;
+    font-size: 12px;
+}
+
+.opcao-promocao img {
+    width: 100%;
+    max-width: 64px;
+    aspect-ratio: 1;
+}
+
+@keyframes escurecer {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes subir-janela {
+    from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.97);
+    }
+}
+
 /* Links */
 .profile-links {
     display: flex;
@@ -529,6 +691,20 @@ main {
 
     .caixa-link button:hover {
         background-color: #ffb347;
+    }
+
+    .janela-botoes button:not(.botao-principal):hover,
+    .opcao-promocao:hover {
+        border-color: var(--laranja);
+    }
+
+    .janela-botoes .botao-principal:hover,
+    #salvarJogadas:hover {
+        background-color: #ffb347;
+    }
+
+    .janela-link:hover {
+        color: var(--texto);
     }
 }
 
@@ -650,7 +826,10 @@ main {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    * {
+    *,
+    *::before,
+    *::after {
         transition: none !important;
+        animation: none !important;
     }
 }

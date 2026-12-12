@@ -59,6 +59,15 @@ let roquePretasLongo = true;
 let modoJogo = "local";
 let minhaCor = "W";
 
+// Peças que acabaram de mexer e devem deslizar até a casa nova: [origem, destino]
+let animacoesPendentes = [];
+const DURACAO_MOVIMENTO = 220;
+
+// Fim de partida e escolha da promoção
+let partidaEncerrada = false;
+let escolhendoPromocao = false;
+let resultadoPartida = "*";
+
 function obterCorDaPeca(peca) {
     if (peca === "") return null;
     const pecasBrancas = ["♙", "♖", "♘", "♗", "♕", "♔"];
@@ -72,11 +81,8 @@ function promoverPeca(index, peca, escolhaPronta) {
         ? { D: "♕", T: "♖", B: "♗", C: "♘" }
         : { D: "♛", T: "♜", B: "♝", C: "♞" };
 
+    // A escolha vem da janela de promoção, do amigo ou do computador
     let escolha = escolhaPronta;
-    if (!escolha) {
-        const resposta = prompt("Promoção do peão! Escolha: Dama (D), Torre (T), Bispo (B) ou Cavalo (C)");
-        escolha = (resposta || "D").trim().toUpperCase();
-    }
     if (!opcoes[escolha]) escolha = "D";
     pieces[index] = opcoes[escolha];
     return escolha;
@@ -188,7 +194,37 @@ function criarTabuleiro() {
     }
 
     atualizarJogadores(invertido);
+    atualizarBotaoSalvar();
+
+    if (animacoesPendentes.length) {
+        animarPecas(animacoesPendentes);
+        animacoesPendentes = [];
+    }
     if (typeof aoAtualizarTabuleiro === "function") aoAtualizarTabuleiro();
+}
+
+// Faz a peça sair da casa de origem e deslizar até o destino (em vez de "pular")
+function animarPecas(movimentos) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    movimentos.forEach(([de, para]) => {
+        const origem = board.querySelector(`[data-index="${de}"]`);
+        const destino = board.querySelector(`[data-index="${para}"]`);
+        const img = destino && destino.querySelector("img");
+        if (!origem || !img || !img.animate) return;
+
+        const a = origem.getBoundingClientRect();
+        const b = destino.getBoundingClientRect();
+        img.style.zIndex = 5; // passa por cima das outras peças
+        const anim = img.animate(
+            [
+                { transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` },
+                { transform: "translate(0, 0)" }
+            ],
+            { duration: DURACAO_MOVIMENTO, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" }
+        );
+        anim.onfinish = () => { img.style.zIndex = ""; };
+    });
 }
 
 /* ---------- Faixas dos jogadores (acima e abaixo do tabuleiro) ---------- */
@@ -462,30 +498,60 @@ function atualizarDestaques() {
     }
 }
 
+// Letras das peças: em português no histórico da tela, em inglês no arquivo PGN
+const letrasPecas = {
+    pt: { "♖": "T", "♜": "T", "♘": "C", "♞": "C", "♗": "B", "♝": "B", "♕": "D", "♛": "D", "♔": "R", "♚": "R" },
+    en: { "♖": "R", "♜": "R", "♘": "N", "♞": "N", "♗": "B", "♝": "B", "♕": "Q", "♛": "Q", "♔": "K", "♚": "K" }
+};
+const promocaoEmIngles = { D: "Q", T: "R", B: "B", C: "N" };
+
+// Todas as jogadas da partida, para salvar no final
+let registroJogadas = [];
+
+// Quando duas peças iguais podem ir para a mesma casa, a notação diz qual foi (ex.: Cbd2, T1e2).
+// Precisa ser chamada ANTES de mexer a peça.
+function desambiguacao(de, para, peca) {
+    if (peca === "♙" || peca === "♟" || peca === "♔" || peca === "♚") return "";
+
+    const outras = [];
+    for (let i = 0; i < 64; i++) {
+        if (i !== de && pieces[i] === peca && movimentoValido(i, para, peca) && !jogadaDeixaReiEmXeque(i, para, peca)) {
+            outras.push(i);
+        }
+    }
+    if (!outras.length) return "";
+
+    const coluna = "abcdefgh"[de % 8];
+    const linha = String(8 - Math.floor(de / 8));
+    if (!outras.some(i => i % 8 === de % 8)) return coluna;
+    if (!outras.some(i => Math.floor(i / 8) === Math.floor(de / 8))) return linha;
+    return coluna + linha;
+}
+
+// Notação: Cf3, Dxd5, exd5, e8=D, O-O, com + para xeque e # para mate
+function notacaoJogada(j, idioma) {
+    const paraCasa = "abcdefgh"[j.para % 8] + (8 - Math.floor(j.para / 8));
+    const letra = letrasPecas[idioma][j.peca] || "";
+    const captura = j.capturou ? "x" : "";
+    let texto;
+
+    if ((j.peca === "♔" || j.peca === "♚") && Math.abs((j.para % 8) - (j.de % 8)) === 2) {
+        texto = (j.para % 8) === 6 ? "O-O" : "O-O-O";
+    } else if (letra === "") {
+        const promo = j.promocao ? "=" + (idioma === "en" ? promocaoEmIngles[j.promocao] : j.promocao) : "";
+        texto = (captura ? "abcdefgh"[j.de % 8] + "x" : "") + paraCasa + promo;
+    } else {
+        texto = letra + (j.desamb || "") + captura + paraCasa;
+    }
+    return texto + (j.sufixo || "");
+}
+
 function adicionarAoHistorico(fromIndex, toIndex, peca, extra = {}) {
     if (!moveHistoryContainer) return;
-    
-    const colunas = ["a", "b", "c", "d", "e", "f", "g", "h"];
-    const paraCasa = colunas[toIndex % 8] + (8 - Math.floor(toIndex / 8));
-    
-    let prefixo = "";
-    if (["♖", "♜"].includes(peca)) prefixo = "T";
-    if (["♘", "♞"].includes(peca)) prefixo = "C";
-    if (["♗", "♝"].includes(peca)) prefixo = "B";
-    if (["♕", "♛"].includes(peca)) prefixo = "D";
-    if (["♔", "♚"].includes(peca)) prefixo = "R";
 
-    // Notação: Cf3, Dxd5, exd5, e8=D, O-O, com + para xeque e # para mate
-    const captura = extra.capturou ? "x" : "";
-    let textoJogada;
-    if (prefixo === "R" && Math.abs((toIndex % 8) - (fromIndex % 8)) === 2) {
-        textoJogada = (toIndex % 8) === 6 ? "O-O" : "O-O-O";
-    } else if (prefixo === "") {
-        textoJogada = (captura ? colunas[fromIndex % 8] + "x" : "") + paraCasa + (extra.promocao ? "=" + extra.promocao : "");
-    } else {
-        textoJogada = prefixo + captura + paraCasa;
-    }
-    textoJogada += extra.sufixo || "";
+    const jogada = { de: fromIndex, para: toIndex, peca, ...extra };
+    registroJogadas.push(jogada);
+    const textoJogada = notacaoJogada(jogada, "pt");
 
     if (contadorJogadas === 1 && turnoAtual === "W") {
         moveHistoryContainer.innerHTML = "";
@@ -531,6 +597,15 @@ function reiniciarJogo() {
     roquePretasLongo = true;
     
     contadorJogadas = 1;
+    registroJogadas = [];
+    partidaEncerrada = false;
+    resultadoPartida = "*";
+    fecharFimDeJogo();
+    if (escolhendoPromocao) {
+        aoEscolherPromocao = null;
+        janelaPromocao.hidden = true;
+        escolhendoPromocao = false;
+    }
     if (moveHistoryContainer) {
         moveHistoryContainer.innerHTML = '<p class="empty-history">Nenhum movimento realizado.</p>';
     }
@@ -552,6 +627,8 @@ function limparSelecao() {
 }
 
 function tratarCliqueNaCasa(index) {
+    if (partidaEncerrada || escolhendoPromocao) return;
+
     // Online ou contra o computador, só mexe na sua vez
     if (typeof podeJogar === "function" && !podeJogar()) return;
 
@@ -603,8 +680,25 @@ function tratarCliqueNaCasa(index) {
         return;
     }
 
-    const resultado = executarJogada(de, index);
-    if (typeof aoJogar === "function") aoJogar(de, index, resultado);
+    const concluir = escolha => {
+        const resultado = executarJogada(de, index, escolha);
+        if (typeof aoJogar === "function") aoJogar(de, index, resultado);
+    };
+
+    // Peão chegando na última fileira: abre a janela para escolher a peça
+    if ((pecaSelecionada === "♙" && index < 8) || (pecaSelecionada === "♟" && index >= 56)) {
+        abrirEscolhaPromocao(obterCorDaPeca(pecaSelecionada), escolha => {
+            if (escolha) {
+                concluir(escolha);
+            } else {
+                limparSelecao();
+                criarTabuleiro();
+            }
+        });
+        return;
+    }
+
+    concluir();
 }
 
 // Confere se uma jogada que veio de fora (amigo ou computador) é legal na posição atual
@@ -621,19 +715,25 @@ function executarJogada(de, para, escolhaPromocao) {
     const pecaSelecionada = pieces[de];
     let promocao = null;
     const capturou = pieces[para] !== "" || ehEnPassant(de, para, pecaSelecionada);
+    const desamb = desambiguacao(de, para, pecaSelecionada);
+    animacoesPendentes = [[de, para]];
 
     if (pecaSelecionada === "♔" && de === 60 && para === 62) {
         pieces[63] = "";
         pieces[61] = "♖";
+        animacoesPendentes.push([63, 61]);
     } else if (pecaSelecionada === "♔" && de === 60 && para === 58) {
         pieces[56] = "";
         pieces[59] = "♖";
+        animacoesPendentes.push([56, 59]);
     } else if (pecaSelecionada === "♚" && de === 4 && para === 6) {
         pieces[7] = "";
         pieces[5] = "♜";
+        animacoesPendentes.push([7, 5]);
     } else if (pecaSelecionada === "♚" && de === 4 && para === 2) {
         pieces[0] = "";
         pieces[3] = "♜";
+        animacoesPendentes.push([0, 3]);
     }
 
     if (ehEnPassant(de, para, pecaSelecionada)) {
@@ -675,28 +775,207 @@ function executarJogada(de, para, escolhaPromocao) {
     const proximoTurno = turnoAtual === "W" ? "B" : "W";
     const mate = xequeMate(proximoTurno);
     const xeque = !mate && reiEstaEmXeque(proximoTurno);
+    const afogado = !mate && !xeque && !movimentosLegais(proximoTurno);
 
     // Registra a jogada ANTES de mudar o turno
-    adicionarAoHistorico(de, para, pecaSelecionada, { capturou, promocao, sufixo: mate ? "#" : xeque ? "+" : "" });
+    adicionarAoHistorico(de, para, pecaSelecionada, { capturou, promocao, desamb, sufixo: mate ? "#" : xeque ? "+" : "" });
     limparSelecao();
 
-    if (mate) {
+    if (mate || afogado) {
+        const vencedor = mate ? turnoAtual : null;
+        partidaEncerrada = true;
+        turnoAtual = proximoTurno;
         criarTabuleiro();
-        setTimeout(() => {
-            alert("XEQUE-MATE! Vitória das " + (turnoAtual === "W" ? "Brancas" : "Pretas") + "!");
-            reiniciarJogo();
-        }, 100);
+        // espera a peça terminar de deslizar antes de mostrar o resultado
+        setTimeout(() => mostrarFimDeJogo(vencedor), DURACAO_MOVIMENTO + 250);
         return { promocao, fim: true };
     }
 
     if (xeque) {
-        setTimeout(() => alert("XEQUE! O rei está em xeque!"), 100);
+        setTimeout(() => alert("XEQUE! O rei está em xeque!"), DURACAO_MOVIMENTO + 150);
     }
 
     turnoAtual = proximoTurno;
     criarTabuleiro();
     return { promocao, fim: false };
 }
+
+/* ---------- Janela de promoção ---------- */
+
+const janelaPromocao = document.getElementById("janelaPromocao");
+const opcoesPromocao = document.getElementById("opcoesPromocao");
+let aoEscolherPromocao = null;
+
+function abrirEscolhaPromocao(cor, callback) {
+    escolhendoPromocao = true;
+    aoEscolherPromocao = callback;
+
+    const pecas = cor === "W"
+        ? [["D", "♕", "Dama"], ["T", "♖", "Torre"], ["B", "♗", "Bispo"], ["C", "♘", "Cavalo"]]
+        : [["D", "♛", "Dama"], ["T", "♜", "Torre"], ["B", "♝", "Bispo"], ["C", "♞", "Cavalo"]];
+
+    opcoesPromocao.innerHTML = "";
+    pecas.forEach(([letra, simbolo, nome]) => {
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.className = "opcao-promocao";
+        botao.innerHTML = `<img src="${imagensPecas[simbolo]}" alt=""><span>${nome}</span>`;
+        botao.addEventListener("click", () => fecharEscolhaPromocao(letra));
+        opcoesPromocao.appendChild(botao);
+    });
+
+    janelaPromocao.hidden = false;
+    opcoesPromocao.querySelector("button").focus();
+}
+
+function fecharEscolhaPromocao(letra) {
+    janelaPromocao.hidden = true;
+    escolhendoPromocao = false;
+    const callback = aoEscolherPromocao;
+    aoEscolherPromocao = null;
+    if (callback) callback(letra || null);
+}
+
+document.getElementById("cancelarPromocao").addEventListener("click", () => fecharEscolhaPromocao(null));
+janelaPromocao.addEventListener("click", e => {
+    if (e.target === janelaPromocao) fecharEscolhaPromocao(null);
+});
+
+/* ---------- Fim da partida e salvar as jogadas ---------- */
+
+const janelaFim = document.getElementById("janelaFim");
+const botaoSalvarJogadas = document.getElementById("salvarJogadas");
+
+function mostrarFimDeJogo(vencedor) {
+    if (!partidaEncerrada) return; // alguém já começou outra partida
+
+    let titulo, texto;
+    if (vencedor) {
+        resultadoPartida = vencedor === "W" ? "1-0" : "0-1";
+        const cor = vencedor === "W" ? "Brancas" : "Pretas";
+        titulo = "Xeque-mate!";
+        if (modoJogo !== "local") {
+            texto = vencedor === minhaCor ? `Você venceu de ${cor}.` : `Vitória das ${cor}.`;
+        } else {
+            texto = `Vitória das ${cor}.`;
+        }
+    } else {
+        resultadoPartida = "1/2-1/2";
+        titulo = "Empate";
+        texto = "Afogamento: o rei não está em xeque, mas não há nenhuma jogada possível.";
+    }
+
+    const total = registroJogadas.length;
+    texto += ` A partida teve ${Math.ceil(total / 2)} lance${Math.ceil(total / 2) === 1 ? "" : "s"}.`;
+
+    document.getElementById("tituloFim").textContent = titulo;
+    document.getElementById("textoFim").textContent = texto;
+    janelaFim.hidden = false;
+    document.getElementById("baixarPgn").focus();
+    atualizarBotaoSalvar();
+}
+
+function fecharFimDeJogo() {
+    if (janelaFim) janelaFim.hidden = true;
+}
+
+function atualizarBotaoSalvar() {
+    if (botaoSalvarJogadas) botaoSalvarJogadas.hidden = !partidaEncerrada;
+}
+
+function nomeNoPgn(cor) {
+    if (modoJogo === "computador") return cor === minhaCor ? "Você" : "Stockfish 11 (nível 1)";
+    if (modoJogo === "amigo") return cor === minhaCor ? "Você" : "Amigo";
+    return cor === "W" ? "Brancas" : "Pretas";
+}
+
+// PGN: o formato padrão para guardar partidas de xadrez (jogadas com as letras em inglês)
+function gerarPgn() {
+    const agora = new Date();
+    const dois = n => String(n).padStart(2, "0");
+    const data = `${agora.getFullYear()}.${dois(agora.getMonth() + 1)}.${dois(agora.getDate())}`;
+
+    const cabecalho = [
+        ["Event", "Partida no Chess System"],
+        ["Site", "https://joaopaulodantas.github.io/Chess-System/frontend/"],
+        ["Date", data],
+        ["White", nomeNoPgn("W")],
+        ["Black", nomeNoPgn("B")],
+        ["Result", resultadoPartida]
+    ].map(([chave, valor]) => `[${chave} "${valor}"]`).join("\n");
+
+    const lances = [];
+    registroJogadas.forEach((j, i) => {
+        if (i % 2 === 0) lances.push(`${i / 2 + 1}.`);
+        lances.push(notacaoJogada(j, "en"));
+    });
+    lances.push(resultadoPartida);
+
+    // quebra as linhas para ficarem com no máximo 80 caracteres, como pede o formato
+    const linhas = [];
+    let linha = "";
+    lances.forEach(parte => {
+        if (linha && (linha + " " + parte).length > 80) {
+            linhas.push(linha);
+            linha = parte;
+        } else {
+            linha = linha ? linha + " " + parte : parte;
+        }
+    });
+    if (linha) linhas.push(linha);
+
+    return `${cabecalho}\n\n${linhas.join("\n")}\n`;
+}
+
+function baixarPgn() {
+    const agora = new Date();
+    const dois = n => String(n).padStart(2, "0");
+    const nome = `partida-xadrez-${agora.getFullYear()}-${dois(agora.getMonth() + 1)}-${dois(agora.getDate())}-${dois(agora.getHours())}h${dois(agora.getMinutes())}.pgn`;
+
+    const arquivo = new Blob([gerarPgn()], { type: "application/x-chess-pgn" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(arquivo);
+    link.download = nome;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+async function copiarPgn(botao) {
+    const texto = gerarPgn();
+    try {
+        await navigator.clipboard.writeText(texto);
+    } catch (e) {
+        const area = document.createElement("textarea");
+        area.value = texto;
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand("copy");
+        area.remove();
+    }
+    const original = botao.textContent;
+    botao.textContent = "Copiado!";
+    setTimeout(() => { botao.textContent = original; }, 1500);
+}
+
+document.getElementById("baixarPgn").addEventListener("click", baixarPgn);
+document.getElementById("copiarPgn").addEventListener("click", e => copiarPgn(e.currentTarget));
+document.getElementById("novaPartidaFim").addEventListener("click", () => restartButton.click());
+document.getElementById("verTabuleiro").addEventListener("click", fecharFimDeJogo);
+botaoSalvarJogadas.addEventListener("click", () => {
+    janelaFim.hidden = false;
+    document.getElementById("baixarPgn").focus();
+});
+janelaFim.addEventListener("click", e => {
+    if (e.target === janelaFim) fecharFimDeJogo();
+});
+
+document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    if (!janelaPromocao.hidden) fecharEscolhaPromocao(null);
+    else if (!janelaFim.hidden) fecharFimDeJogo();
+});
 
 // Inicializa o jogo pela primeira vez
 criarTabuleiro();

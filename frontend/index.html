@@ -58,7 +58,10 @@
                     <p class="empty-history">Nenhum movimento realizado.</p>
                 </div>
 
-                <button id="restartButton" type="button">Nova partida</button>
+                <div class="acoes-partida">
+                    <button id="restartButton" type="button">Nova partida</button>
+                    <button id="salvarJogadas" type="button" hidden>Salvar jogadas</button>
+                </div>
 
                 <div class="profile-links">
                     <a href="https://www.linkedin.com/in/joão-paulo-dantas-207416240" target="_blank" rel="noopener noreferrer">
@@ -74,6 +77,30 @@
 
         </div>
     </main>
+
+    <!-- Escolha da peça na promoção do peão -->
+    <div id="janelaPromocao" class="janela" hidden>
+        <div class="janela-caixa" role="dialog" aria-modal="true" aria-labelledby="tituloPromocao">
+            <h2 id="tituloPromocao">Promover peão para</h2>
+            <div class="opcoes-promocao" id="opcoesPromocao"></div>
+            <button type="button" class="janela-link" id="cancelarPromocao">Cancelar jogada</button>
+        </div>
+    </div>
+
+    <!-- Fim da partida -->
+    <div id="janelaFim" class="janela" hidden>
+        <div class="janela-caixa" role="dialog" aria-modal="true" aria-labelledby="tituloFim">
+            <h2 id="tituloFim"></h2>
+            <p id="textoFim" class="janela-texto"></p>
+            <div class="janela-botoes">
+                <button type="button" class="botao-principal" id="baixarPgn">Salvar jogadas (.pgn)</button>
+                <button type="button" id="copiarPgn">Copiar jogadas</button>
+                <button type="button" id="novaPartidaFim">Nova partida</button>
+            </div>
+            <p class="janela-dica">O arquivo .pgn abre no Lichess, Chess.com e em outros programas de xadrez.</p>
+            <button type="button" class="janela-link" id="verTabuleiro">Ver o tabuleiro</button>
+        </div>
+    </div>
 
     <script src="main.js"></script>
     <script src="modos.js"></script>
