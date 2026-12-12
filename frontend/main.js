@@ -66,7 +66,8 @@ function promoverPeca(index, peca) {
         ? { D: "♕", T: "♖", B: "♗", C: "♘" }
         : { D: "♛", T: "♜", B: "♝", C: "♞" };
 
-    const escolha = prompt("Promoção do peão! Escolha: Dama (D), Torre (T), Bispo (B) ou Cavalo (C)").toUpperCase();
+    const resposta = prompt("Promoção do peão! Escolha: Dama (D), Torre (T), Bispo (B) ou Cavalo (C)");
+    const escolha = (resposta || "D").trim().toUpperCase();
     const novaPeca = opcoes[escolha] || opcoes.D;
     pieces[index] = novaPeca;
     return novaPeca;

@@ -1,168 +1,175 @@
+* {
+    box-sizing: border-box;
+}
+
+/* Tamanho do tabuleiro: o menor entre a largura e a altura disponíveis,
+   assim ele sempre fica quadrado e inteiro na tela */
+:root {
+    --lateral: 280px;
+    --espaco: 20px;
+    --tabuleiro: min(calc(100vw - 24px), 560px);
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+}
+
 body {
     background-color: #1e1e24;
     color: white;
     font-family: Arial, sans-serif;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    min-height: 100vh;
     margin: 0;
-    padding: 10px 0;
+    padding: 8px 12px 20px;
+    min-height: 100vh;
     overflow-x: hidden;
 }
 
+header {
+    text-align: center;
+}
+
 h1 {
-    margin: 15px 0 10px 0;
+    margin: 10px 0 14px;
     font-weight: 300;
     letter-spacing: 2px;
-    font-size: 24px;
+    font-size: clamp(18px, 4.5vw, 24px);
 }
 
 main {
+    width: 100%;
+}
+
+/* ---------- Layout ---------- */
+.game-container {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
-    width: 100%;
-    max-width: 100%;
-    padding: 0 10px;
-}
-
-#restartButton {
-    padding: 12px 20px;
-    border: none;
-    border-radius: 6px;
-    background-color: #f39c12;
-    color: #111;
-    font-weight: bold;
-    cursor: pointer;
-    font-size: 16px;
-    min-width: 120px;
-    min-height: 44px;
-    transition: background-color 0.2s ease;
-    touch-action: manipulation;
-}
-
-#restartButton:hover {
-    background-color: #ffb347;
-}
-
-/* Tabuleiro com borda robusta e responsivo */
-#board {
-    display: grid;
-    grid-template-columns: repeat(8, 1fr);
-    grid-template-rows: repeat(8, 1fr);
-    border: 5px solid #111;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.5);
-    width: 100%;
-    aspect-ratio: 1;
-    touch-action: none;
-    max-width: min(75vw, 900px);
-    max-height: 85vh;
-}
-
-/* Quadrado base */
-.square {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    user-select: none;
-    transition: background-color 0.2s ease;
-}
-
-/* Cores das Casas (Contraste limpo) */
-.white {
-    background-color: #eadeca; /* Bege claro limpo */
-}
-
-.black {
-    background-color: #4a4e5d; /* Cinza escuro azulado */
-}
-
-/* Estilização para as imagens das peças */
-.square img {
-    width: 85%;
-    height: 85%;
-    object-fit: contain;
-    pointer-events: none; /* Garante que o clique passe direto para a div */
-}
-
-/* Destaque amigável para a peça selecionada */
-.square.selected {
-    background-color: #f39c12 !important;
-}
-
-.square.possible-move::after {
-    content: "";
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background-color: rgba(46, 204, 113, 0.7);
-    position: absolute;
-}
-
-.square.threatened {
-    box-shadow: inset 0 0 0 3px rgba(231, 76, 60, 0.8);
-}
-
-.square {
-    position: relative;
-}
-/* Alinha o tabuleiro e a barra lateral */
-.game-container {
-    display: flex;
-    flex-direction: row;
-    justify-content: center;
-    align-items: flex-start;
-    gap: 20px;
-    margin-top: 10px;
-    font-family: sans-serif;
-    width: 100%;
-    padding: 0 10px;
-    margin-left: auto;
-    margin-right: auto;
-    min-height: calc(100vh - 200px);
+    gap: var(--espaco);
 }
 
 .board-wrapper {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 15px;
-    flex: 1;
-    max-width: 90vw;
+    gap: 12px;
+    width: var(--tabuleiro);
 }
 
-/* Estilização da Barra Lateral */
+/* ---------- Tabuleiro ---------- */
+#board {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    width: var(--tabuleiro);
+    height: var(--tabuleiro);
+    border: 5px solid #111;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    touch-action: manipulation; /* deixa rolar a página no celular, sem zoom de toque duplo */
+}
+
+.square {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 0;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.2s ease;
+}
+
+.white {
+    background-color: #eadeca;
+}
+
+.black {
+    background-color: #4a4e5d;
+}
+
+.square img {
+    width: 85%;
+    height: 85%;
+    object-fit: contain;
+    pointer-events: none;
+    -webkit-user-drag: none;
+}
+
+.square.selected {
+    background-color: #f39c12 !important;
+}
+
+/* Bolinha de movimento: cresce junto com a casa */
+.square.possible-move::after {
+    content: "";
+    position: absolute;
+    width: 30%;
+    height: 30%;
+    border-radius: 50%;
+    background-color: rgba(46, 204, 113, 0.7);
+    pointer-events: none;
+}
+
+/* Casa com peça para capturar: anel em volta em vez da bolinha */
+.square.possible-move:has(img)::after {
+    width: 88%;
+    height: 88%;
+    background: none;
+    box-shadow: inset 0 0 0 4px rgba(46, 204, 113, 0.8);
+}
+
+.square.threatened {
+    box-shadow: inset 0 0 0 3px rgba(231, 76, 60, 0.8);
+}
+
+/* ---------- Botão ---------- */
+#restartButton {
+    width: 100%;
+    min-height: 46px;
+    padding: 12px 20px;
+    border: none;
+    border-radius: 6px;
+    background-color: #f39c12;
+    color: #111;
+    font-weight: bold;
+    font-size: 16px;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color 0.2s ease;
+}
+
+#restartButton:active {
+    background-color: #ffb347;
+}
+
+/* ---------- Barra lateral ---------- */
 .sidebar {
-    width: 280px;
-    background-color: #262522;
-    border-radius: 5px;
-    padding: 15px;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-    color: #fff;
     display: flex;
     flex-direction: column;
-    max-height: 820px;
-    flex-shrink: 0;
+    width: var(--tabuleiro);
+    height: clamp(220px, 45vh, 360px);
+    padding: 15px;
+    background-color: #262522;
+    border-radius: 5px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
 }
 
 .sidebar h3 {
-    margin-top: 0;
+    margin: 0 0 8px;
+    padding-bottom: 10px;
     text-align: center;
+    font-size: 16px;
     color: #bababa;
     border-bottom: 1px solid #3d3b36;
-    padding-bottom: 10px;
 }
 
-/* Área do Histórico de Jogadas */
 .move-history {
-    flex-grow: 1;
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
     padding-right: 5px;
-    margin-bottom: 15px;
     font-size: 14px;
 }
 
@@ -178,231 +185,161 @@ main {
     font-weight: bold;
 }
 
-.move-white, .move-black {
+.move-white,
+.move-black {
     flex: 1;
 }
 
 .empty-history {
-    color: #757575;
+    margin-top: 20px;
     text-align: center;
     font-style: italic;
-    margin-top: 20px;
+    color: #757575;
 }
 
 .sidebar-divider {
+    margin: 10px 0;
     border: 0;
     border-top: 1px solid #3d3b36;
-    margin: 10px 0;
 }
 
-/* Links das Redes Sociais */
 .profile-links {
     display: flex;
-    justify-content: space-around;
     gap: 8px;
-    flex-wrap: wrap;
 }
 
 .profile-links a {
+    flex: 1;
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 8px;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: 4px;
+    background-color: #312e2b;
     color: #dadada;
     text-decoration: none;
     font-weight: bold;
     font-size: 14px;
-    padding: 10px 12px;
-    border-radius: 4px;
-    background-color: #312e2b;
-    transition: background 0.2s;
-    min-height: 44px;
-    justify-content: center;
-    flex: 1;
-    min-width: 80px;
-}
-
-.profile-links a:hover {
-    background-color: #45413c;
-    color: #fff;
+    transition: background-color 0.2s;
 }
 
 .profile-links img {
     width: 18px;
     height: 18px;
-    filter: invert(100%); /* Ajusta os ícones para ficarem claros no fundo escuro */
-}
-* {
-  box-sizing: border-box;
+    filter: invert(100%);
 }
 
-/* ==========================================
-   CONFIGURAÇÃO PARA CELULARES (TELAS MENORES)
-   ========================================== */
-@media (max-width: 768px) {
-  body {
-    padding: 8px 0;
-    min-height: 100vh;
-  }
+/* Hover só em quem tem mouse (no celular o hover fica "preso") */
+@media (hover: hover) {
+    #restartButton:hover {
+        background-color: #ffb347;
+    }
 
-  h1 {
-    font-size: 20px;
-    margin: 10px 0 5px 0;
-  }
-
-  main {
-    padding: 0 5px;
-  }
-
-  /* Garante que o wrapper do tabuleiro ocupe quase toda a largura */
-  .board-wrapper {
-    width: 100%;
-    padding: 0 5px;
-  }
-
-  /* Tabuleiro responsivo para mobile */
-  #board {
-    width: 90vw !important;
-    max-width: 400px !important;
-    margin: 5px auto 10px;
-  }
-
-  /* O botão de reiniciar com boa área de toque */
-  #restartButton {
-    width: 90vw !important;
-    max-width: 400px !important;
-    min-height: 44px;
-    font-size: 16px;
-    padding: 12px;
-    margin-top: 8px;
-  }
-
-  /* Ajuste no Container Principal: mais espaço para respirar nas laterais */
-  .game-container {
-    flex-direction: column;
-    width: 100%;
-    padding: 0 5px;
-    gap: 10px;
-    margin-top: 5px;
-    max-width: 100%;
-  }
-
-  /* A barra lateral adaptada para mobile */
-  .sidebar {
-    width: 90vw !important;
-    max-width: 400px !important;
-    margin: 0 auto;
-    padding: 12px;
-    min-height: 250px;
-    max-height: 60vh;
-  }
-
-  .sidebar h3 {
-    font-size: 14px;
-    margin-top: 0;
-    padding-bottom: 8px;
-  }
-
-  .move-history {
-    font-size: 13px;
-    padding-right: 3px;
-  }
-
-  .move-row {
-    padding: 4px 0;
-  }
-
-  .move-number {
-    width: 35px;
-    font-size: 12px;
-  }
-
-  .profile-links {
-    gap: 6px;
-  }
-
-  .profile-links a {
-    font-size: 12px;
-    padding: 8px 6px;
-    min-height: 40px;
-  }
+    .profile-links a:hover {
+        background-color: #45413c;
+        color: #fff;
+    }
 }
 
-@media (max-width: 480px) {
-  body {
-    padding: 5px 0;
-  }
+/* ---------- Computador: tabuleiro e histórico lado a lado ---------- */
+@media (min-width: 860px) {
+    :root {
+        --tabuleiro: min(calc(100vw - var(--lateral) - 80px), calc(100vh - 150px), 760px);
+    }
 
-  h1 {
-    font-size: 18px;
-    margin: 8px 0 3px 0;
-  }
+    .game-container {
+        flex-direction: row;
+        justify-content: center;
+        align-items: flex-start;
+    }
 
-  main {
-    padding: 0 3px;
-  }
-
-  .board-wrapper {
-    padding: 0 3px;
-  }
-
-  #board {
-    width: 95vw !important;
-    max-width: 350px !important;
-    margin: 3px auto 8px;
-  }
-
-  #restartButton {
-    width: 95vw !important;
-    max-width: 350px !important;
-    font-size: 14px;
-    padding: 10px;
-    min-height: 40px;
-  }
-
-  .game-container {
-    padding: 0 3px;
-    gap: 8px;
-  }
-
-  .sidebar {
-    width: 95vw !important;
-    max-width: 350px !important;
-    padding: 10px;
-    min-height: 200px;
-    max-height: 50vh;
-  }
-
-  .sidebar h3 {
-    font-size: 12px;
-    margin: 0 0 8px 0;
-  }
-
-  .move-history {
-    font-size: 12px;
-  }
-
-  .profile-links a {
-    font-size: 11px;
-    padding: 6px 4px;
-    min-height: 36px;
-  }
-
-  .square img {
-    width: 85%;
-    height: 85%;
-  }
+    .sidebar {
+        width: var(--lateral);
+        height: calc(var(--tabuleiro) + 58px); /* mesma altura do tabuleiro + botão */
+        min-height: 320px;
+    }
 }
 
-/* Ajusta as peças para mobile */
-.square {
-  width: 100% !important;
-  height: 100% !important;
+/* ---------- Celular deitado (tela baixa e larga) ---------- */
+@media (orientation: landscape) and (max-height: 560px) {
+    :root {
+        --lateral: 240px;
+        --espaco: 14px;
+        --tabuleiro: min(calc(100vh - 24px), calc(100vw - var(--lateral) - 60px));
+    }
+
+    body {
+        padding: 12px;
+    }
+
+    header {
+        display: none; /* sem espaço sobrando; o título volta com o celular em pé */
+    }
+
+    /* Tabuleiro à esquerda; histórico e botão empilhados à direita */
+    .game-container {
+        display: grid;
+        grid-template-columns: var(--tabuleiro) var(--lateral);
+        grid-template-rows: 1fr auto;
+        justify-content: center;
+        align-items: stretch;
+        column-gap: var(--espaco);
+        row-gap: 10px;
+        height: var(--tabuleiro);
+    }
+
+    .board-wrapper {
+        display: contents;
+    }
+
+    #board {
+        grid-column: 1;
+        grid-row: 1 / 3;
+    }
+
+    .sidebar {
+        grid-column: 2;
+        grid-row: 1;
+        width: auto;
+        height: auto;
+        min-height: 0;
+        padding: 10px;
+    }
+
+    #restartButton {
+        grid-column: 2;
+        grid-row: 2;
+    }
+
+    .sidebar h3 {
+        font-size: 14px;
+    }
+
+    .profile-links a {
+        min-height: 38px;
+        font-size: 12px;
+    }
 }
 
-.piece {
-  width: 100% !important;
-  height: 100% !important;
-  object-fit: contain;
-  -webkit-user-select: none;
-  user-select: none;
+/* Navegadores novos: usa a altura real da tela no celular (sem contar a barra de endereço) */
+@supports (height: 100dvh) {
+    @media (min-width: 860px) {
+        :root {
+            --tabuleiro: min(calc(100vw - var(--lateral) - 80px), calc(100dvh - 150px), 760px);
+        }
+    }
+
+    @media (orientation: landscape) and (max-height: 560px) {
+        :root {
+            --tabuleiro: min(calc(100dvh - 24px), calc(100vw - var(--lateral) - 60px));
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition: none !important;
+    }
 }
