@@ -496,6 +496,41 @@ main {
     background-color: #3a3842;
 }
 
+/* ---------- Empate e desistência ---------- */
+.acoes-jogo {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.acoes-jogo[hidden] {
+    display: none;
+}
+
+.acoes-jogo button {
+    flex: 1;
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 1px solid var(--linha);
+    border-radius: 8px;
+    background: none;
+    color: var(--apagado);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: color 0.2s, border-color 0.2s, background-color 0.2s;
+}
+
+.acoes-jogo button:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.janela-botoes.duas {
+    grid-template-columns: 1fr 1fr;
+}
+
 /* ---------- Nova partida / salvar ---------- */
 .acoes-partida {
     display: flex;
@@ -713,6 +748,16 @@ main {
     .janela-link:hover {
         color: var(--texto);
     }
+
+    .acoes-jogo button:not(:disabled):hover {
+        border-color: var(--apagado);
+        color: var(--texto);
+    }
+
+    #desistir:hover {
+        border-color: #e74c3c;
+        color: #ff8a7d;
+    }
 }
 
 /* ---------- Computador: tabuleiro e painel lado a lado ---------- */
@@ -814,6 +859,17 @@ main {
     #restartButton {
         min-height: 38px;
         font-size: 14px;
+    }
+
+    .acoes-jogo {
+        margin-bottom: 6px;
+    }
+
+    .acoes-jogo button {
+        min-height: 32px;
+        padding: 6px 4px;
+        font-size: 12px;
+        white-space: nowrap;
     }
 }
 

@@ -66,6 +66,11 @@ const DURACAO_MOVIMENTO = 220;
 // Fim de partida e escolha da promoção
 let partidaEncerrada = false;
 let escolhendoPromocao = false;
+let perguntaAberta = false;
+
+// Regras de empate: repetição de posição e regra dos 50 lances
+let contagemPosicoes = {};
+let meioLancesSemCapturaOuPeao = 0;
 let resultadoPartida = "*";
 let resultadoTexto = "";
 
@@ -602,7 +607,11 @@ function reiniciarJogo() {
     partidaEncerrada = false;
     resultadoPartida = "*";
     resultadoTexto = "";
+    meioLancesSemCapturaOuPeao = 0;
+    contagemPosicoes = {};
+    registrarPosicao(); // a posição inicial também conta para a repetição
     fecharFimDeJogo();
+    if (perguntaAberta) fecharPergunta(false);
     if (escolhendoPromocao) {
         aoEscolherPromocao = null;
         janelaPromocao.hidden = true;
@@ -629,7 +638,7 @@ function limparSelecao() {
 }
 
 function tratarCliqueNaCasa(index) {
-    if (partidaEncerrada || escolhendoPromocao) return;
+    if (partidaEncerrada || escolhendoPromocao || perguntaAberta) return;
 
     // Online ou contra o computador, só mexe na sua vez
     if (typeof podeJogar === "function" && !podeJogar()) return;
@@ -779,17 +788,29 @@ function executarJogada(de, para, escolhaPromocao) {
     const xeque = !mate && reiEstaEmXeque(proximoTurno);
     const afogado = !mate && !xeque && !movimentosLegais(proximoTurno);
 
+    // Regra dos 50 lances: conta os meios-lances sem captura e sem movimento de peão
+    const ehPeao = pecaSelecionada === "♙" || pecaSelecionada === "♟";
+    meioLancesSemCapturaOuPeao = (capturou || ehPeao) ? 0 : meioLancesSemCapturaOuPeao + 1;
+
     // Registra a jogada ANTES de mudar o turno
     adicionarAoHistorico(de, para, pecaSelecionada, { capturou, promocao, desamb, sufixo: mate ? "#" : xeque ? "+" : "" });
     limparSelecao();
 
-    if (mate || afogado) {
-        const vencedor = mate ? turnoAtual : null;
+    const vencedor = mate ? turnoAtual : null;
+    turnoAtual = proximoTurno;
+
+    let motivoFim = null;
+    if (mate) motivoFim = "mate";
+    else if (afogado) motivoFim = "afogamento";
+    else if (registrarPosicao() >= 3) motivoFim = "repeticao";
+    else if (meioLancesSemCapturaOuPeao >= 100) motivoFim = "50lances";
+    else if (materialInsuficiente()) motivoFim = "material";
+
+    if (motivoFim) {
         partidaEncerrada = true;
-        turnoAtual = proximoTurno;
         criarTabuleiro();
         // espera a peça terminar de deslizar antes de mostrar o resultado
-        setTimeout(() => mostrarFimDeJogo(vencedor), DURACAO_MOVIMENTO + 250);
+        setTimeout(() => mostrarFimDeJogo(vencedor, motivoFim), DURACAO_MOVIMENTO + 250);
         return { promocao, fim: true };
     }
 
@@ -797,10 +818,86 @@ function executarJogada(de, para, escolhaPromocao) {
         setTimeout(() => alert("XEQUE! O rei está em xeque!"), DURACAO_MOVIMENTO + 150);
     }
 
-    turnoAtual = proximoTurno;
     criarTabuleiro();
     return { promocao, fim: false };
 }
+
+/* ---------- Regras de empate ---------- */
+
+// Mesma posição = mesmas peças nas mesmas casas, mesma vez de jogar e mesmos direitos de roque e en passant
+function chavePosicao() {
+    let enPassant = "-";
+    if (ultimoMovimento) {
+        const [de, para, peca] = ultimoMovimento;
+        if ((peca === "♙" || peca === "♟") && Math.abs(para - de) === 16) enPassant = String((de + para) / 2);
+    }
+    const roque = [roqueBrancasCurto, roqueBrancasLongo, roquePretasCurto, roquePretasLongo].map(r => r ? 1 : 0).join("");
+    return pieces.map(p => p || ".").join("") + turnoAtual + roque + enPassant;
+}
+
+// Guarda a posição atual e devolve quantas vezes ela já apareceu
+function registrarPosicao() {
+    const chave = chavePosicao();
+    contagemPosicoes[chave] = (contagemPosicoes[chave] || 0) + 1;
+    return contagemPosicoes[chave];
+}
+
+// Sem peças suficientes para dar mate: só reis, rei + 1 bispo ou cavalo, ou bispos todos na mesma cor de casa
+function materialInsuficiente() {
+    const resto = [];
+    pieces.forEach((p, i) => {
+        if (p && p !== "♔" && p !== "♚") resto.push([p, i]);
+    });
+    if (resto.length === 0) return true;
+    if (resto.length === 1 && ["♗", "♝", "♘", "♞"].includes(resto[0][0])) return true;
+    if (resto.every(([p]) => p === "♗" || p === "♝")) {
+        const corDaCasa = ([, i]) => (Math.floor(i / 8) + (i % 8)) % 2;
+        return resto.every(b => corDaCasa(b) === corDaCasa(resto[0]));
+    }
+    return false;
+}
+
+// Desistência ou empate combinado: encerra a partida na hora
+function encerrarPartida(vencedor, motivo) {
+    if (partidaEncerrada) return;
+    partidaEncerrada = true;
+    limparSelecao();
+    if (typeof aoEncerrarPartida === "function") aoEncerrarPartida();
+    criarTabuleiro();
+    mostrarFimDeJogo(vencedor, motivo);
+}
+
+/* ---------- Janela de pergunta (sim / não) ---------- */
+
+const janelaPergunta = document.getElementById("janelaPergunta");
+let responderPergunta = null;
+
+function perguntar({ titulo, texto, sim, nao }) {
+    // se já havia uma pergunta aberta, ela conta como "não"
+    if (responderPergunta) fecharPergunta(false);
+
+    document.getElementById("tituloPergunta").textContent = titulo;
+    document.getElementById("textoPergunta").textContent = texto;
+    document.getElementById("perguntaSim").textContent = sim;
+    document.getElementById("perguntaNao").textContent = nao;
+    janelaPergunta.hidden = false;
+    perguntaAberta = true;
+    document.getElementById("perguntaNao").focus();
+
+    return new Promise(resolve => { responderPergunta = resolve; });
+}
+
+function fecharPergunta(resposta) {
+    if (!janelaPergunta) return;
+    janelaPergunta.hidden = true;
+    perguntaAberta = false;
+    const resolve = responderPergunta;
+    responderPergunta = null;
+    if (resolve) resolve(resposta);
+}
+
+document.getElementById("perguntaSim").addEventListener("click", () => fecharPergunta(true));
+document.getElementById("perguntaNao").addEventListener("click", () => fecharPergunta(false));
 
 /* ---------- Janela de promoção ---------- */
 
@@ -848,25 +945,38 @@ janelaPromocao.addEventListener("click", e => {
 const janelaFim = document.getElementById("janelaFim");
 const botaoSalvarJogadas = document.getElementById("salvarJogadas");
 
-function mostrarFimDeJogo(vencedor) {
+function mostrarFimDeJogo(vencedor, motivo) {
     if (!partidaEncerrada) return; // alguém já começou outra partida
 
     let titulo, texto;
     if (vencedor) {
         resultadoPartida = vencedor === "W" ? "1-0" : "0-1";
         const cor = vencedor === "W" ? "Brancas" : "Pretas";
-        resultadoTexto = `Vitória das ${cor} por xeque-mate`;
-        titulo = "Xeque-mate!";
-        if (modoJogo !== "local") {
-            texto = vencedor === minhaCor ? `Você venceu de ${cor}.` : `Vitória das ${cor}.`;
+        const perdedor = vencedor === "W" ? "Pretas" : "Brancas";
+        const venceuVoce = modoJogo !== "local" && vencedor === minhaCor;
+        const adversario = modoJogo === "computador" ? "o computador" : "seu amigo";
+
+        if (motivo === "desistencia") {
+            resultadoTexto = `Vitória das ${cor} por desistência`;
+            titulo = "Desistência";
+            if (modoJogo === "local") texto = `As ${perdedor} desistiram. Vitória das ${cor}.`;
+            else texto = venceuVoce ? `${adversario[0].toUpperCase() + adversario.slice(1)} desistiu. Você venceu!` : `Você desistiu. Vitória das ${cor}.`;
         } else {
-            texto = `Vitória das ${cor}.`;
+            resultadoTexto = `Vitória das ${cor} por xeque-mate`;
+            titulo = "Xeque-mate!";
+            texto = venceuVoce ? `Você venceu de ${cor}.` : `Vitória das ${cor}.`;
         }
     } else {
         resultadoPartida = "1/2-1/2";
-        resultadoTexto = "Empate por afogamento";
         titulo = "Empate";
-        texto = "Afogamento: o rei não está em xeque, mas não há nenhuma jogada possível.";
+        const empates = {
+            afogamento: ["Empate por afogamento", "Afogamento: o rei não está em xeque, mas não há nenhuma jogada possível."],
+            repeticao: ["Empate por repetição", "A mesma posição se repetiu 3 vezes."],
+            "50lances": ["Empate pela regra dos 50 lances", "Foram 50 lances de cada lado sem nenhuma captura e sem mover peão."],
+            material: ["Empate por material insuficiente", "Não sobrou peça suficiente para nenhum dos lados dar xeque-mate."],
+            acordo: ["Empate por acordo", modoJogo === "computador" ? "O computador aceitou o empate." : "Os dois jogadores aceitaram o empate."]
+        };
+        [resultadoTexto, texto] = empates[motivo] || empates.afogamento;
     }
 
     const total = registroJogadas.length;
@@ -885,6 +995,8 @@ function fecharFimDeJogo() {
 
 function atualizarBotaoSalvar() {
     if (botaoSalvarJogadas) botaoSalvarJogadas.hidden = !partidaEncerrada;
+    const acoesJogo = document.getElementById("acoesJogo");
+    if (acoesJogo) acoesJogo.hidden = partidaEncerrada;
 }
 
 function nomeNoPgn(cor) {
@@ -1008,9 +1120,11 @@ janelaFim.addEventListener("click", e => {
 
 document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
-    if (!janelaPromocao.hidden) fecharEscolhaPromocao(null);
+    if (perguntaAberta) fecharPergunta(false);
+    else if (!janelaPromocao.hidden) fecharEscolhaPromocao(null);
     else if (!janelaFim.hidden) fecharFimDeJogo();
 });
 
 // Inicializa o jogo pela primeira vez
+registrarPosicao();
 criarTabuleiro();

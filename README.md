@@ -20,6 +20,8 @@ O grande desafio técnico deste projeto foi traduzir a lógica matemática e as 
 - **Jogar online com um amigo:** escolha "Online", copie o link da sala e mande para outra pessoa. Cada um joga no seu aparelho; a conexão é direta entre os dois navegadores (PeerJS/WebRTC), sem servidor próprio.
 - **Jogar contra o computador:** usa o motor Stockfish 11 (licença GPL), carregado de um CDN e rodando no próprio navegador, no nível 1 de 20 (cerca de 1500 de rating). Dá para escolher jogar de Brancas ou Pretas.
 - **Salvar a partida:** no fim do jogo (xeque-mate ou afogamento) dá para baixar as jogadas em um arquivo .txt, copiar as jogadas ou baixar em .pgn para rever a partida no Lichess ou Chess.com.
+- **Desistir e oferecer empate:** no modo 2 jogadores o outro aceita no mesmo aparelho; online a oferta vai para o amigo; contra o computador ele analisa a posição e só aceita se não estiver em vantagem.
+- **Regras de empate:** afogamento, repetição da mesma posição 3 vezes, regra dos 50 lances e material insuficiente.
 
 ## 🎯 Próximos Objetivos
 

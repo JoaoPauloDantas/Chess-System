@@ -58,6 +58,11 @@
                     <p class="empty-history">Nenhum movimento realizado.</p>
                 </div>
 
+                <div class="acoes-jogo" id="acoesJogo">
+                    <button type="button" id="oferecerEmpate">Oferecer empate</button>
+                    <button type="button" id="desistir">Desistir</button>
+                </div>
+
                 <div class="acoes-partida">
                     <button id="restartButton" type="button">Nova partida</button>
                     <button id="salvarJogadas" type="button" hidden>Salvar jogadas</button>
@@ -84,6 +89,18 @@
             <h2 id="tituloPromocao">Promover peão para</h2>
             <div class="opcoes-promocao" id="opcoesPromocao"></div>
             <button type="button" class="janela-link" id="cancelarPromocao">Cancelar jogada</button>
+        </div>
+    </div>
+
+    <!-- Pergunta de sim ou não (desistir, aceitar empate) -->
+    <div id="janelaPergunta" class="janela" hidden>
+        <div class="janela-caixa" role="alertdialog" aria-modal="true" aria-labelledby="tituloPergunta" aria-describedby="textoPergunta">
+            <h2 id="tituloPergunta"></h2>
+            <p id="textoPergunta" class="janela-texto"></p>
+            <div class="janela-botoes duas">
+                <button type="button" id="perguntaNao"></button>
+                <button type="button" class="botao-principal" id="perguntaSim"></button>
+            </div>
         </div>
     </div>
 

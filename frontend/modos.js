@@ -25,6 +25,8 @@ let motor = null;
 let motorPronto = false;
 let computadorPensando = false;
 let idPartida = 0; // descarta respostas do motor de uma partida que já acabou
+let empatePendente = false; // ofereci empate ao amigo e ainda não houve resposta
+let analiseEmpate = null;  // o computador está avaliando uma oferta de empate
 
 /* ---------- Utilidades ---------- */
 
@@ -113,6 +115,9 @@ function aoReiniciarPeloBotao() {
 }
 
 function aoNovoJogo() {
+    empatePendente = false;
+    analiseEmpate = null;
+    atualizarBotaoEmpate();
     if (modoJogo === "computador") {
         idPartida++;
         computadorPensando = false;
@@ -180,13 +185,31 @@ function prepararConexao(conn) {
         if (!msg || typeof msg !== "object") return;
 
         if (msg.tipo === "jogada") {
-            if (turnoAtual === minhaCor || !jogadaPermitida(msg.de, msg.para)) return;
+            if (partidaEncerrada || turnoAtual === minhaCor || !jogadaPermitida(msg.de, msg.para)) return;
             const promo = ["D", "T", "B", "C"].includes(msg.promocao) ? msg.promocao : undefined;
             executarJogada(msg.de, msg.para, promo);
         }
 
         if (msg.tipo === "reiniciar") {
             reiniciarJogo();
+        }
+
+        if (msg.tipo === "desistir" && !partidaEncerrada) {
+            encerrarPartida(minhaCor, "desistencia");
+        }
+
+        if (msg.tipo === "empate-oferta" && !partidaEncerrada) {
+            responderOfertaDoAmigo();
+        }
+
+        if (msg.tipo === "empate-resposta" && empatePendente) {
+            empatePendente = false;
+            atualizarBotaoEmpate();
+            if (msg.aceito === true && !partidaEncerrada) {
+                encerrarPartida(null, "acordo");
+            } else {
+                mostrarStatus("Seu amigo recusou o empate. A partida continua.");
+            }
         }
     });
 
@@ -304,6 +327,13 @@ function iniciarComputador() {
             }
         }
 
+        if (analiseEmpate) {
+            const nota = linha.match(/^info .*score (cp|mate) (-?\d+)/);
+            if (nota) analiseEmpate.nota = nota;
+            if (linha.startsWith("bestmove")) decidirEmpate();
+            return;
+        }
+
         if (linha.startsWith("bestmove")) receberJogadaComputador(linha);
     };
 
@@ -352,7 +382,7 @@ function posicaoEmFen() {
         }
     }
 
-    return `${linhas.join("/")} ${turnoAtual === "W" ? "w" : "b"} ${roque || "-"} ${enPassant} 0 ${contadorJogadas}`;
+    return `${linhas.join("/")} ${turnoAtual === "W" ? "w" : "b"} ${roque || "-"} ${enPassant} ${meioLancesSemCapturaOuPeao} ${contadorJogadas}`;
 }
 
 function nomeCasa(index) {
@@ -408,6 +438,153 @@ escolhaCor.querySelectorAll("[data-cor]").forEach(b => b.addEventListener("click
     marcarBotaoModo();
     reiniciarJogo();
 }));
+
+/* ---------- Desistir e oferecer empate ---------- */
+
+const botaoEmpate = document.getElementById("oferecerEmpate");
+const botaoDesistir = document.getElementById("desistir");
+
+function nomeDaCor(cor) {
+    return cor === "W" ? "Brancas" : "Pretas";
+}
+
+function atualizarBotaoEmpate() {
+    const aguardando = empatePendente || !!analiseEmpate;
+    botaoEmpate.disabled = aguardando;
+    botaoEmpate.textContent = aguardando ? "Empate oferecido..." : "Oferecer empate";
+}
+
+// Chamado pelo main.js quando a partida termina por desistência ou acordo
+function aoEncerrarPartida() {
+    idPartida++; // descarta uma jogada do computador que ainda estava a caminho
+    computadorPensando = false;
+    analiseEmpate = null;
+    empatePendente = false;
+    atualizarBotaoEmpate();
+    if (motor && motorPronto) motor.postMessage("stop");
+}
+
+function podeUsarAcoes() {
+    if (partidaEncerrada || escolhendoPromocao || perguntaAberta) return false;
+    if (modoJogo === "amigo" && !amigoConectado) {
+        mostrarStatus("Espere seu amigo entrar na sala.");
+        return false;
+    }
+    return true;
+}
+
+botaoDesistir.addEventListener("click", async () => {
+    if (!podeUsarAcoes()) return;
+
+    // No mesmo aparelho, desiste quem está na vez
+    const quem = modoJogo === "local" ? turnoAtual : minhaCor;
+    const outro = quem === "W" ? "B" : "W";
+    const texto = modoJogo === "local"
+        ? `As ${nomeDaCor(quem)} desistem e a vitória fica com as ${nomeDaCor(outro)}.`
+        : `A vitória vai para ${modoJogo === "computador" ? "o computador" : "seu amigo"}.`;
+
+    const confirmou = await perguntar({
+        titulo: "Desistir da partida?",
+        texto,
+        sim: "Desistir",
+        nao: "Continuar"
+    });
+    if (!confirmou || partidaEncerrada) return;
+
+    if (modoJogo === "amigo" && conexao && amigoConectado) conexao.send({ tipo: "desistir" });
+    encerrarPartida(outro, "desistencia");
+});
+
+botaoEmpate.addEventListener("click", async () => {
+    if (!podeUsarAcoes()) return;
+
+    if (modoJogo === "local") {
+        const quem = turnoAtual;
+        const outro = quem === "W" ? "B" : "W";
+        const aceitou = await perguntar({
+            titulo: "Oferta de empate",
+            texto: `As ${nomeDaCor(quem)} oferecem empate. As ${nomeDaCor(outro)} aceitam?`,
+            sim: "Aceitar empate",
+            nao: "Recusar"
+        });
+        if (aceitou && !partidaEncerrada) encerrarPartida(null, "acordo");
+        return;
+    }
+
+    if (modoJogo === "amigo") {
+        if (empatePendente) return;
+        empatePendente = true;
+        atualizarBotaoEmpate();
+        conexao.send({ tipo: "empate-oferta" });
+        mostrarStatus("Você ofereceu empate. Esperando a resposta do seu amigo...");
+        return;
+    }
+
+    if (modoJogo === "computador") {
+        if (!motorPronto) {
+            mostrarStatus("O computador ainda está carregando.");
+            return;
+        }
+        if (computadorPensando || turnoAtual !== minhaCor) {
+            mostrarStatus("Espere o computador fazer a jogada dele.");
+            return;
+        }
+        avaliarEmpate();
+    }
+});
+
+async function responderOfertaDoAmigo() {
+    const aceitou = await perguntar({
+        titulo: "Seu amigo ofereceu empate",
+        texto: "Você aceita encerrar a partida empatada?",
+        sim: "Aceitar empate",
+        nao: "Recusar"
+    });
+    const valeu = aceitou && !partidaEncerrada;
+    if (conexao && amigoConectado) conexao.send({ tipo: "empate-resposta", aceito: valeu });
+    if (valeu) encerrarPartida(null, "acordo");
+}
+
+// O computador analisa a posição e só aceita o empate se não estiver ganhando
+function avaliarEmpate() {
+    analiseEmpate = { pedido: idPartida, nota: null };
+    computadorPensando = true; // trava o tabuleiro enquanto ele pensa
+    atualizarBotaoEmpate();
+    mostrarStatus("O computador está pensando na sua proposta de empate...");
+    motor.postMessage(`position fen ${posicaoEmFen()}`);
+    motor.postMessage("go depth 12 movetime 1500");
+}
+
+function decidirEmpate() {
+    const analise = analiseEmpate;
+    analiseEmpate = null;
+    computadorPensando = false;
+    atualizarBotaoEmpate();
+    if (!analise || analise.pedido !== idPartida || modoJogo !== "computador" || partidaEncerrada) return;
+
+    // A nota vem do ponto de vista de quem joga agora (você); para o computador, é o contrário.
+    // cp = centésimos de peão: +100 é como ter um peão a mais.
+    let notaDoComputador = 0;
+    if (analise.nota) {
+        const valor = Number(analise.nota[2]);
+        notaDoComputador = analise.nota[1] === "mate"
+            ? (valor > 0 ? -10000 : 10000)
+            : -valor;
+    }
+
+    // Aceita se estiver perdendo feio (3 peões ou mais) a qualquer momento;
+    // se estiver um peão atrás, só depois do lance 15; com tudo igual, só depois do lance 30
+    const lances = Math.ceil(registroJogadas.length / 2);
+    const aceita = notaDoComputador <= -300
+        || (lances >= 15 && notaDoComputador <= -100)
+        || (lances >= 30 && notaDoComputador <= 30);
+
+    if (aceita) {
+        encerrarPartida(null, "acordo");
+    } else {
+        mostrarStatus("O computador recusou o empate e quer continuar jogando.");
+    }
+}
 
 /* ---------- Início: abriu um link de sala? ---------- */
 
