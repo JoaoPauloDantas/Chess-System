@@ -574,10 +574,15 @@ function decidirEmpate() {
 
     // Aceita se estiver perdendo feio (3 peões ou mais) a qualquer momento;
     // se estiver um peão atrás, só depois do lance 15; com tudo igual, só depois do lance 30
+    // Com 1 ponto de material a mais (o "+1" da faixa do jogador), ele nunca aceita, seja qual for a análise
+    const corComputador = minhaCor === "W" ? "B" : "W";
+    const vantagemMaterial = materialDe(corComputador) - materialDe(minhaCor);
     const lances = Math.ceil(registroJogadas.length / 2);
-    const aceita = notaDoComputador <= -300
+    const aceita = vantagemMaterial < 1 && (
+        notaDoComputador <= -300
         || (lances >= 15 && notaDoComputador <= -100)
-        || (lances >= 30 && notaDoComputador <= 30);
+        || (lances >= 30 && notaDoComputador <= 30)
+    );
 
     if (aceita) {
         encerrarPartida(null, "acordo");
