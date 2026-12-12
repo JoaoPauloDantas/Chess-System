@@ -17,6 +17,8 @@ O grande desafio técnico deste projeto foi traduzir a lógica matemática e as 
 - **Validação de Xeque e Xeque-Mate:** Algoritmo preditivo que impede movimentos ilegais (que exponham o próprio Rei ao perigo) e detecta automaticamente quando a partida chegou ao fim, sempre que achava que tinha resolvido, podia jogar outras coisas com o rei em xeque, e voltava tudo do zero
 - **Destaques Visuais Dinâmicos:** Realce visual das casas com movimentos possíveis e identificação de peças sob ameaça do oponente.
 - **Histórico em Notação Oficial:** Um painel lateral que monitora o fluxo de turnos e traduz as jogadas da matriz para a notação oficial do xadrez em tempo real (ex: `e4`, `Nf3`).
+- **Jogar online com um amigo:** escolha "Online", copie o link da sala e mande para outra pessoa. Cada um joga no seu aparelho; a conexão é direta entre os dois navegadores (PeerJS/WebRTC), sem servidor próprio.
+- **Jogar contra o computador:** usa o motor Stockfish 11 (licença GPL), carregado de um CDN e rodando no próprio navegador, no nível 1 de 20 (cerca de 1500 de rating). Dá para escolher jogar de Brancas ou Pretas.
 
 ## 🎯 Próximos Objetivos
 

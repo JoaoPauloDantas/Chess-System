@@ -22,6 +22,25 @@
     </div>
 
     <div class="sidebar">
+        <div class="modos" role="group" aria-label="Modo de jogo">
+            <button type="button" data-modo="local" class="ativo" aria-pressed="true">2 jogadores</button>
+            <button type="button" data-modo="amigo" aria-pressed="false">Online</button>
+            <button type="button" data-modo="computador" aria-pressed="false">Computador</button>
+        </div>
+
+        <div id="painelModo" class="painel-modo" hidden>
+            <p id="statusModo" class="status-modo" aria-live="polite"></p>
+            <div id="caixaLink" class="caixa-link" hidden>
+                <input id="linkSala" type="text" readonly aria-label="Link da sala">
+                <button type="button" id="copiarLink">Copiar</button>
+            </div>
+            <div id="escolhaCor" class="escolha-cor" hidden>
+                <span>Jogar de</span>
+                <button type="button" data-cor="W" class="ativo">Brancas</button>
+                <button type="button" data-cor="B">Pretas</button>
+            </div>
+        </div>
+
         <h3>Histórico de Jogadas</h3>
         <div id="moveHistory" class="move-history">
             <p class="empty-history">Nenhum movimento realizado.</p>
@@ -45,5 +64,6 @@
     </main>
 
     <script src="main.js"></script>
+    <script src="modos.js"></script>
 </body>
 </html>

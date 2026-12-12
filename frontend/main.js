@@ -54,23 +54,32 @@ let roqueBrancasLongo = true;
 let roquePretasCurto = true;
 let roquePretasLongo = true;
 
+// Modo de jogo: "local" (dois jogadores no mesmo aparelho), "amigo" (online por link) ou "computador".
+// O código desses modos fica em modos.js
+let modoJogo = "local";
+let minhaCor = "W";
+
 function obterCorDaPeca(peca) {
     if (peca === "") return null;
     const pecasBrancas = ["♙", "♖", "♘", "♗", "♕", "♔"];
     return pecasBrancas.includes(peca) ? "W" : "B";
 }
 
-function promoverPeca(index, peca) {
+// escolhaPronta vem do amigo ou do computador; sem ela, pergunta para quem está jogando
+function promoverPeca(index, peca, escolhaPronta) {
     const cor = obterCorDaPeca(peca);
     const opcoes = cor === "W"
         ? { D: "♕", T: "♖", B: "♗", C: "♘" }
         : { D: "♛", T: "♜", B: "♝", C: "♞" };
 
-    const resposta = prompt("Promoção do peão! Escolha: Dama (D), Torre (T), Bispo (B) ou Cavalo (C)");
-    const escolha = (resposta || "D").trim().toUpperCase();
-    const novaPeca = opcoes[escolha] || opcoes.D;
-    pieces[index] = novaPeca;
-    return novaPeca;
+    let escolha = escolhaPronta;
+    if (!escolha) {
+        const resposta = prompt("Promoção do peão! Escolha: Dama (D), Torre (T), Bispo (B) ou Cavalo (C)");
+        escolha = (resposta || "D").trim().toUpperCase();
+    }
+    if (!opcoes[escolha]) escolha = "D";
+    pieces[index] = opcoes[escolha];
+    return escolha;
 }
 
 function ehEnPassant(fromIndex, toIndex, peca) {
@@ -111,9 +120,13 @@ function ehEnPassant(fromIndex, toIndex, peca) {
 function criarTabuleiro() {
     board.innerHTML = "";
 
-    for (let row = 0; row < 8; row++) {
-        for (let col = 0; col < 8; col++) {
-            const index = row * 8 + col;
+    // Quem joga de Pretas online vê o tabuleiro do seu lado
+    const invertido = modoJogo !== "local" && minhaCor === "B";
+
+    for (let pos = 0; pos < 64; pos++) {
+            const index = invertido ? 63 - pos : pos;
+            const row = Math.floor(index / 8);
+            const col = index % 8;
             const square = document.createElement("div");
             square.classList.add("square");
 
@@ -147,8 +160,9 @@ function criarTabuleiro() {
 
             square.addEventListener("click", () => tratarCliqueNaCasa(index));
             board.appendChild(square);
-        }
     }
+
+    if (typeof aoAtualizarTabuleiro === "function") aoAtualizarTabuleiro();
 }
 
 function movimentoValido(fromIndex, toIndex, peca) {
@@ -415,11 +429,25 @@ function reiniciarJogo() {
     }
     
     criarTabuleiro();
+
+    if (typeof aoNovoJogo === "function") aoNovoJogo();
 }
 
-restartButton.addEventListener("click", reiniciarJogo);
+restartButton.addEventListener("click", () => {
+    reiniciarJogo();
+    if (typeof aoReiniciarPeloBotao === "function") aoReiniciarPeloBotao();
+});
+
+function limparSelecao() {
+    selectedSquareIndex = null;
+    movimentosPossiveis = [];
+    casasAmeacadas = [];
+}
 
 function tratarCliqueNaCasa(index) {
+    // Online ou contra o computador, só mexe na sua vez
+    if (typeof podeJogar === "function" && !podeJogar()) return;
+
     const pecaClicada = pieces[index];
 
     if (selectedSquareIndex === null) {
@@ -434,98 +462,130 @@ function tratarCliqueNaCasa(index) {
             atualizarDestaques();
             criarTabuleiro();
         }
-    } else {
-        if (selectedSquareIndex === index) {
-            selectedSquareIndex = null;
-            movimentosPossiveis = [];
-            casasAmeacadas = [];
-            criarTabuleiro();
-            return;
-        }
-
-        const pecaSelecionada = pieces[selectedSquareIndex];
-        if (movimentoValido(selectedSquareIndex, index, pecaSelecionada)) {
-            if (jogadaDeixaReiEmXeque(selectedSquareIndex, index, pecaSelecionada)) {
-                alert("Movimento inválido! Você está deixando o rei em xeque.");
-                selectedSquareIndex = null;
-                movimentosPossiveis = [];
-                casasAmeacadas = [];
-                criarTabuleiro();
-                return;
-            }
-
-            if (pecaSelecionada === "♔" && selectedSquareIndex === 60 && index === 62) {
-                pieces[63] = "";
-                pieces[61] = "♖";
-            } else if (pecaSelecionada === "♔" && selectedSquareIndex === 60 && index === 58) {
-                pieces[56] = "";
-                pieces[59] = "♖";
-            } else if (pecaSelecionada === "♚" && selectedSquareIndex === 4 && index === 6) {
-                pieces[7] = "";
-                pieces[5] = "♜";
-            } else if (pecaSelecionada === "♚" && selectedSquareIndex === 4 && index === 2) {
-                pieces[0] = "";
-                pieces[3] = "♜";
-            }
-
-            if (ehEnPassant(selectedSquareIndex, index, pecaSelecionada)) {
-                const toRow = Math.floor(index / 8);
-                const toCol = index % 8;
-                const capturedIndex = pecaSelecionada === "♙" ? (toRow + 1) * 8 + toCol : (toRow - 1) * 8 + toCol;
-                pieces[capturedIndex] = "";
-            }
-
-            pieces[index] = pecaSelecionada;
-            pieces[selectedSquareIndex] = "";
-
-            if ((pecaSelecionada === "♙" && index < 8) || (pecaSelecionada === "♟" && index >= 56)) {
-                promoverPeca(index, pecaSelecionada);
-            }
-
-            ultimoMovimento = [selectedSquareIndex, index, pecaSelecionada];
-            
-            // Registra a jogada ANTES de mudar o turno
-            adicionarAoHistorico(selectedSquareIndex, index, pecaSelecionada);
-
-            if (pecaSelecionada === "♔") {
-                roqueBrancasCurto = false;
-                roqueBrancasLongo = false;
-            } else if (pecaSelecionada === "♚") {
-                roquePretasCurto = false;
-                roquePretasLongo = false;
-            } else if (pecaSelecionada === "♖") {
-                if (selectedSquareIndex === 56) roqueBrancasLongo = false;
-                if (selectedSquareIndex === 63) roqueBrancasCurto = false;
-            } else if (pecaSelecionada === "♜") {
-                if (selectedSquareIndex === 0) roquePretasLongo = false;
-                if (selectedSquareIndex === 7) roquePretasCurto = false;
-            }
-
-            const proximoTurno = turnoAtual === "W" ? "B" : "W";
-
-            if (reiEstaEmXeque(proximoTurno)) {
-                setTimeout(() => alert("XEQUE! O rei está em xeque!"), 100);
-            }
-
-            if (xequeMate(proximoTurno)) {
-                criarTabuleiro();
-                setTimeout(() => {
-                    alert("XEQUE-MATE! Vitória das " + (turnoAtual === "W" ? "Brancas" : "Pretas") + "!");
-                    reiniciarJogo();
-                }, 100);
-                return;
-            }
-
-            turnoAtual = proximoTurno;
-        } else {
-            alert("Movimento inválido para esta peça!");
-        }
-
-        selectedSquareIndex = null;
-        movimentosPossiveis = [];
-        casasAmeacadas = [];
-        criarTabuleiro();
+        return;
     }
+
+    if (selectedSquareIndex === index) {
+        limparSelecao();
+        criarTabuleiro();
+        return;
+    }
+
+    // Clicou em outra peça sua: troca a seleção
+    if (pecaClicada !== "" && obterCorDaPeca(pecaClicada) === turnoAtual) {
+        selectedSquareIndex = index;
+        atualizarDestaques();
+        criarTabuleiro();
+        return;
+    }
+
+    const de = selectedSquareIndex;
+    const pecaSelecionada = pieces[de];
+
+    if (!movimentoValido(de, index, pecaSelecionada)) {
+        alert("Movimento inválido para esta peça!");
+        limparSelecao();
+        criarTabuleiro();
+        return;
+    }
+
+    if (jogadaDeixaReiEmXeque(de, index, pecaSelecionada)) {
+        alert("Movimento inválido! Você está deixando o rei em xeque.");
+        limparSelecao();
+        criarTabuleiro();
+        return;
+    }
+
+    const resultado = executarJogada(de, index);
+    if (typeof aoJogar === "function") aoJogar(de, index, resultado);
+}
+
+// Confere se uma jogada que veio de fora (amigo ou computador) é legal na posição atual
+function jogadaPermitida(de, para) {
+    if (!Number.isInteger(de) || !Number.isInteger(para)) return false;
+    if (de < 0 || de > 63 || para < 0 || para > 63) return false;
+    const peca = pieces[de];
+    if (peca === "" || obterCorDaPeca(peca) !== turnoAtual) return false;
+    return movimentoValido(de, para, peca) && !jogadaDeixaReiEmXeque(de, para, peca);
+}
+
+// Faz a jogada no tabuleiro. Devolve a peça escolhida na promoção (se houve) e se acabou em xeque-mate
+function executarJogada(de, para, escolhaPromocao) {
+    const pecaSelecionada = pieces[de];
+    let promocao = null;
+
+    if (pecaSelecionada === "♔" && de === 60 && para === 62) {
+        pieces[63] = "";
+        pieces[61] = "♖";
+    } else if (pecaSelecionada === "♔" && de === 60 && para === 58) {
+        pieces[56] = "";
+        pieces[59] = "♖";
+    } else if (pecaSelecionada === "♚" && de === 4 && para === 6) {
+        pieces[7] = "";
+        pieces[5] = "♜";
+    } else if (pecaSelecionada === "♚" && de === 4 && para === 2) {
+        pieces[0] = "";
+        pieces[3] = "♜";
+    }
+
+    if (ehEnPassant(de, para, pecaSelecionada)) {
+        const toRow = Math.floor(para / 8);
+        const toCol = para % 8;
+        const capturedIndex = pecaSelecionada === "♙" ? (toRow + 1) * 8 + toCol : (toRow - 1) * 8 + toCol;
+        pieces[capturedIndex] = "";
+    }
+
+    pieces[para] = pecaSelecionada;
+    pieces[de] = "";
+
+    if ((pecaSelecionada === "♙" && para < 8) || (pecaSelecionada === "♟" && para >= 56)) {
+        promocao = promoverPeca(para, pecaSelecionada, escolhaPromocao);
+    }
+
+    ultimoMovimento = [de, para, pecaSelecionada];
+
+    // Registra a jogada ANTES de mudar o turno
+    adicionarAoHistorico(de, para, pecaSelecionada);
+
+    if (pecaSelecionada === "♔") {
+        roqueBrancasCurto = false;
+        roqueBrancasLongo = false;
+    } else if (pecaSelecionada === "♚") {
+        roquePretasCurto = false;
+        roquePretasLongo = false;
+    } else if (pecaSelecionada === "♖") {
+        if (de === 56) roqueBrancasLongo = false;
+        if (de === 63) roqueBrancasCurto = false;
+    } else if (pecaSelecionada === "♜") {
+        if (de === 0) roquePretasLongo = false;
+        if (de === 7) roquePretasCurto = false;
+    }
+
+    // Torre capturada na casa de origem também tira o roque daquele lado
+    if (para === 56) roqueBrancasLongo = false;
+    if (para === 63) roqueBrancasCurto = false;
+    if (para === 0) roquePretasLongo = false;
+    if (para === 7) roquePretasCurto = false;
+
+    const proximoTurno = turnoAtual === "W" ? "B" : "W";
+    limparSelecao();
+
+    if (xequeMate(proximoTurno)) {
+        criarTabuleiro();
+        setTimeout(() => {
+            alert("XEQUE-MATE! Vitória das " + (turnoAtual === "W" ? "Brancas" : "Pretas") + "!");
+            reiniciarJogo();
+        }, 100);
+        return { promocao, fim: true };
+    }
+
+    if (reiEstaEmXeque(proximoTurno)) {
+        setTimeout(() => alert("XEQUE! O rei está em xeque!"), 100);
+    }
+
+    turnoAtual = proximoTurno;
+    criarTabuleiro();
+    return { promocao, fim: false };
 }
 
 // Inicializa o jogo pela primeira vez
