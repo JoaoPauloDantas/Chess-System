@@ -13,7 +13,7 @@ Caso tenha alguma dica, feedback ou consideração, fique à vontade para me cha
 O grande desafio técnico deste projeto foi traduzir a lógica matemática e as exceções das regras do xadrez para o código JavaScript.
 
 - **Regras Avançadas de Movimentação:** Suporte completo para os movimentos especiais **Roque** (curto e longo) e **En Passant**. "Tive muito trabalho em ambas jogadas do xadrez"
-- **Sistema de Promoção de Peão:** Interface interativa que permite ao jogador escolher a nova peça (Dama, Torre, Bispo ou Cavalo) assim que o peão alcança a última fileira, quando promover vai selecionar a primeira letra da peça promovida, não quis colocar a imagem da peça ao selecionar
+- **Sistema de Promoção de Peão:** Interface interativa que permite ao jogador escolher a nova peça (Dama, Torre, Bispo ou Cavalo) assim que o peão alcança a última fileira; abre uma janela com as imagens das peças para escolher
 - **Validação de Xeque e Xeque-Mate:** Algoritmo preditivo que impede movimentos ilegais (que exponham o próprio Rei ao perigo) e detecta automaticamente quando a partida chegou ao fim, sempre que achava que tinha resolvido, podia jogar outras coisas com o rei em xeque, e voltava tudo do zero
 - **Destaques Visuais Dinâmicos:** Realce visual das casas com movimentos possíveis e identificação de peças sob ameaça do oponente.
 - **Histórico em Notação Oficial:** Um painel lateral que monitora o fluxo de turnos e traduz as jogadas da matriz para a notação oficial do xadrez em tempo real (ex: `e4`, `Nf3`).
