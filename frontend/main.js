@@ -123,12 +123,37 @@ function criarTabuleiro() {
     // Quem joga de Pretas online vê o tabuleiro do seu lado
     const invertido = modoJogo !== "local" && minhaCor === "B";
 
+    const corEmXeque = reiEstaEmXeque(turnoAtual) ? turnoAtual : null;
+    const casaReiEmXeque = corEmXeque ? encontrarRei(corEmXeque) : -1;
+
     for (let pos = 0; pos < 64; pos++) {
             const index = invertido ? 63 - pos : pos;
             const row = Math.floor(index / 8);
             const col = index % 8;
             const square = document.createElement("div");
             square.classList.add("square");
+
+            // Coordenadas na borda: números na coluna da esquerda, letras na linha de baixo
+            if (pos % 8 === 0) {
+                const num = document.createElement("span");
+                num.className = "coord coord-linha";
+                num.textContent = 8 - row;
+                square.appendChild(num);
+            }
+            if (pos >= 56) {
+                const letra = document.createElement("span");
+                letra.className = "coord coord-coluna";
+                letra.textContent = "abcdefgh"[col];
+                square.appendChild(letra);
+            }
+
+            if (ultimoMovimento && (index === ultimoMovimento[0] || index === ultimoMovimento[1])) {
+                square.classList.add("ultimo");
+            }
+
+            if (index === casaReiEmXeque) {
+                square.classList.add("xeque");
+            }
 
             if ((row + col) % 2 === 0) {
                 square.classList.add("white");
@@ -162,7 +187,72 @@ function criarTabuleiro() {
             board.appendChild(square);
     }
 
+    atualizarJogadores(invertido);
     if (typeof aoAtualizarTabuleiro === "function") aoAtualizarTabuleiro();
+}
+
+/* ---------- Faixas dos jogadores (acima e abaixo do tabuleiro) ---------- */
+
+const valorPeca = { P: 1, C: 3, B: 3, T: 5, D: 9 };
+const tipoPeca = {
+    "♙": "P", "♘": "C", "♗": "B", "♖": "T", "♕": "D",
+    "♟": "P", "♞": "C", "♝": "B", "♜": "T", "♛": "D"
+};
+
+// Peças que a cor "cor" já capturou, contando o que falta do adversário no tabuleiro
+function pecasCapturadasPor(cor) {
+    const doAdversario = cor === "W"
+        ? ["♟", "♞", "♝", "♜", "♛"]
+        : ["♙", "♘", "♗", "♖", "♕"];
+    const capturadas = [];
+    doAdversario.forEach(p => {
+        const inicio = estadoInicial.filter(x => x === p).length;
+        const agora = pieces.filter(x => x === p).length;
+        for (let i = agora; i < inicio; i++) capturadas.push(p);
+    });
+    return capturadas;
+}
+
+function materialDe(cor) {
+    return pieces.reduce((soma, p) => soma + (p && obterCorDaPeca(p) === cor && tipoPeca[p] ? valorPeca[tipoPeca[p]] : 0), 0);
+}
+
+function nomeDoJogador(cor) {
+    const nomeCor = cor === "W" ? "Brancas" : "Pretas";
+    if (modoJogo === "computador") return cor === minhaCor ? `Você (${nomeCor})` : "Computador · ~1500";
+    if (modoJogo === "amigo") return cor === minhaCor ? `Você (${nomeCor})` : `Amigo (${nomeCor})`;
+    return nomeCor;
+}
+
+function atualizarJogadores(invertido) {
+    const corDeBaixo = invertido ? "B" : "W";
+    const faixas = [
+        [document.getElementById("jogadorBaixo"), corDeBaixo],
+        [document.getElementById("jogadorTopo"), corDeBaixo === "W" ? "B" : "W"]
+    ];
+
+    faixas.forEach(([faixa, cor]) => {
+        if (!faixa) return;
+        faixa.classList.toggle("da-vez", turnoAtual === cor);
+        faixa.classList.toggle("brancas", cor === "W");
+        faixa.querySelector(".nome").textContent = nomeDoJogador(cor);
+
+        const caixa = faixa.querySelector(".capturadas");
+        caixa.innerHTML = "";
+        pecasCapturadasPor(cor).forEach(p => {
+            const img = document.createElement("img");
+            img.src = imagensPecas[p];
+            img.alt = "";
+            caixa.appendChild(img);
+        });
+        const vantagem = materialDe(cor) - materialDe(cor === "W" ? "B" : "W");
+        if (vantagem > 0) {
+            const mais = document.createElement("span");
+            mais.className = "vantagem";
+            mais.textContent = "+" + vantagem;
+            caixa.appendChild(mais);
+        }
+    });
 }
 
 function movimentoValido(fromIndex, toIndex, peca) {
@@ -372,7 +462,7 @@ function atualizarDestaques() {
     }
 }
 
-function adicionarAoHistorico(fromIndex, toIndex, peca) {
+function adicionarAoHistorico(fromIndex, toIndex, peca, extra = {}) {
     if (!moveHistoryContainer) return;
     
     const colunas = ["a", "b", "c", "d", "e", "f", "g", "h"];
@@ -385,7 +475,17 @@ function adicionarAoHistorico(fromIndex, toIndex, peca) {
     if (["♕", "♛"].includes(peca)) prefixo = "D";
     if (["♔", "♚"].includes(peca)) prefixo = "R";
 
-    const textoJogada = `${prefixo}${paraCasa}`;
+    // Notação: Cf3, Dxd5, exd5, e8=D, O-O, com + para xeque e # para mate
+    const captura = extra.capturou ? "x" : "";
+    let textoJogada;
+    if (prefixo === "R" && Math.abs((toIndex % 8) - (fromIndex % 8)) === 2) {
+        textoJogada = (toIndex % 8) === 6 ? "O-O" : "O-O-O";
+    } else if (prefixo === "") {
+        textoJogada = (captura ? colunas[fromIndex % 8] + "x" : "") + paraCasa + (extra.promocao ? "=" + extra.promocao : "");
+    } else {
+        textoJogada = prefixo + captura + paraCasa;
+    }
+    textoJogada += extra.sufixo || "";
 
     if (contadorJogadas === 1 && turnoAtual === "W") {
         moveHistoryContainer.innerHTML = "";
@@ -407,6 +507,13 @@ function adicionarAoHistorico(fromIndex, toIndex, peca) {
             row.querySelector(".move-black").textContent = textoJogada;
         }
         contadorJogadas++;
+    }
+
+    // Destaca a última jogada no histórico
+    moveHistoryContainer.querySelectorAll(".atual").forEach(el => el.classList.remove("atual"));
+    const celulas = moveHistoryContainer.querySelectorAll(".move-white, .move-black");
+    for (let i = celulas.length - 1; i >= 0; i--) {
+        if (celulas[i].textContent.trim()) { celulas[i].classList.add("atual"); break; }
     }
     moveHistoryContainer.scrollTop = moveHistoryContainer.scrollHeight;
 }
@@ -513,6 +620,7 @@ function jogadaPermitida(de, para) {
 function executarJogada(de, para, escolhaPromocao) {
     const pecaSelecionada = pieces[de];
     let promocao = null;
+    const capturou = pieces[para] !== "" || ehEnPassant(de, para, pecaSelecionada);
 
     if (pecaSelecionada === "♔" && de === 60 && para === 62) {
         pieces[63] = "";
@@ -544,9 +652,6 @@ function executarJogada(de, para, escolhaPromocao) {
 
     ultimoMovimento = [de, para, pecaSelecionada];
 
-    // Registra a jogada ANTES de mudar o turno
-    adicionarAoHistorico(de, para, pecaSelecionada);
-
     if (pecaSelecionada === "♔") {
         roqueBrancasCurto = false;
         roqueBrancasLongo = false;
@@ -568,9 +673,14 @@ function executarJogada(de, para, escolhaPromocao) {
     if (para === 7) roquePretasCurto = false;
 
     const proximoTurno = turnoAtual === "W" ? "B" : "W";
+    const mate = xequeMate(proximoTurno);
+    const xeque = !mate && reiEstaEmXeque(proximoTurno);
+
+    // Registra a jogada ANTES de mudar o turno
+    adicionarAoHistorico(de, para, pecaSelecionada, { capturou, promocao, sufixo: mate ? "#" : xeque ? "+" : "" });
     limparSelecao();
 
-    if (xequeMate(proximoTurno)) {
+    if (mate) {
         criarTabuleiro();
         setTimeout(() => {
             alert("XEQUE-MATE! Vitória das " + (turnoAtual === "W" ? "Brancas" : "Pretas") + "!");
@@ -579,7 +689,7 @@ function executarJogada(de, para, escolhaPromocao) {
         return { promocao, fim: true };
     }
 
-    if (reiEstaEmXeque(proximoTurno)) {
+    if (xeque) {
         setTimeout(() => alert("XEQUE! O rei está em xeque!"), 100);
     }
 

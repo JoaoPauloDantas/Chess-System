@@ -7,7 +7,16 @@
 :root {
     --lateral: 280px;
     --espaco: 20px;
+    --faixa: 34px; /* altura da faixa de cada jogador */
     --tabuleiro: min(calc(100vw - 24px), 560px);
+
+    --fundo: #1b1b20;
+    --cartao: #24232a;
+    --cartao-claro: #2e2d35;
+    --linha: #36343d;
+    --texto: #e8e6e1;
+    --apagado: #8d8a93;
+    --laranja: #f39c12;
 }
 
 html {
@@ -15,24 +24,64 @@ html {
 }
 
 body {
-    background-color: #1e1e24;
-    color: white;
-    font-family: Arial, sans-serif;
     margin: 0;
-    padding: 8px 12px 20px;
     min-height: 100vh;
+    padding: 0 12px 24px;
     overflow-x: hidden;
+    background:
+        radial-gradient(900px 400px at 50% -120px, rgba(243, 156, 18, 0.10), transparent 70%),
+        var(--fundo);
+    color: var(--texto);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
 }
 
-header {
-    text-align: center;
+button {
+    font-family: inherit;
 }
 
-h1 {
-    margin: 10px 0 14px;
-    font-weight: 300;
-    letter-spacing: 2px;
-    font-size: clamp(18px, 4.5vw, 24px);
+/* ---------- Topo ---------- */
+.topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 14px 4px;
+}
+
+.topo h1 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+}
+
+.logo {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background-color: var(--laranja);
+    color: #1b1b20;
+    font-size: 22px;
+    line-height: 1;
+}
+
+.autor {
+    color: var(--apagado);
+    font-size: 13px;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.autor:hover {
+    color: var(--texto);
 }
 
 main {
@@ -50,9 +99,77 @@ main {
 .board-wrapper {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 12px;
+    gap: 8px;
     width: var(--tabuleiro);
+}
+
+/* ---------- Faixa de cada jogador ---------- */
+.jogador {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: var(--faixa);
+    padding: 0 10px;
+    border-radius: 6px;
+    color: var(--apagado);
+    font-size: 14px;
+    transition: background-color 0.25s, color 0.25s;
+}
+
+.jogador .peao {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background-color: #2b2a30;
+    border: 2px solid #55525c;
+    transition: box-shadow 0.25s;
+}
+
+.jogador.brancas .peao {
+    background-color: #f2efe8;
+    border-color: #f2efe8;
+}
+
+.jogador .nome {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.jogador.da-vez {
+    background-color: var(--cartao);
+    color: var(--texto);
+    font-weight: 600;
+}
+
+.jogador.da-vez .peao {
+    box-shadow: 0 0 0 3px rgba(243, 156, 18, 0.55);
+}
+
+.capturadas {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+    min-width: 0;
+}
+
+.capturadas img {
+    width: 20px;
+    height: 20px;
+    margin-left: -6px;
+    filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.55));
+}
+
+.capturadas img:first-child {
+    margin-left: 0;
+}
+
+.vantagem {
+    margin-left: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--apagado);
 }
 
 /* ---------- Tabuleiro ---------- */
@@ -62,8 +179,9 @@ main {
     grid-template-rows: repeat(8, 1fr);
     width: var(--tabuleiro);
     height: var(--tabuleiro);
-    border: 5px solid #111;
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 14px 34px rgba(0, 0, 0, 0.45);
     touch-action: manipulation; /* deixa rolar a página no celular, sem zoom de toque duplo */
 }
 
@@ -78,7 +196,6 @@ main {
     user-select: none;
     -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
-    transition: background-color 0.2s ease;
 }
 
 .white {
@@ -89,59 +206,89 @@ main {
     background-color: #4a4e5d;
 }
 
+/* Última jogada */
+.white.ultimo {
+    background-color: #ecd791;
+}
+
+.black.ultimo {
+    background-color: #8b875b;
+}
+
+.square.selected {
+    background-color: #f5b342 !important;
+}
+
+/* Rei em xeque */
+.square.xeque {
+    background-image: radial-gradient(circle, rgba(231, 76, 60, 0.95) 0%, rgba(231, 76, 60, 0.55) 45%, transparent 75%);
+}
+
 .square img {
+    position: relative;
+    z-index: 1;
     width: 85%;
     height: 85%;
     object-fit: contain;
     pointer-events: none;
     -webkit-user-drag: none;
+    transition: transform 0.12s ease;
 }
 
-.square.selected {
-    background-color: #f39c12 !important;
+.square.selected img {
+    transform: scale(1.06);
+}
+
+/* Coordenadas (a–h e 1–8) */
+.coord {
+    position: absolute;
+    z-index: 2;
+    font-size: clamp(9px, calc(var(--tabuleiro) / 42), 13px);
+    font-weight: 700;
+    line-height: 1;
+    pointer-events: none;
+}
+
+.coord-linha {
+    top: 3px;
+    left: 4px;
+}
+
+.coord-coluna {
+    right: 4px;
+    bottom: 3px;
+}
+
+.white .coord {
+    color: #4a4e5d;
+}
+
+.black .coord {
+    color: #eadeca;
 }
 
 /* Bolinha de movimento: cresce junto com a casa */
 .square.possible-move::after {
     content: "";
     position: absolute;
+    z-index: 2;
     width: 30%;
     height: 30%;
     border-radius: 50%;
-    background-color: rgba(46, 204, 113, 0.7);
+    background-color: rgba(30, 30, 30, 0.28);
     pointer-events: none;
 }
 
 /* Casa com peça para capturar: anel em volta em vez da bolinha */
 .square.possible-move:has(img)::after {
-    width: 88%;
-    height: 88%;
+    width: 90%;
+    height: 90%;
     background: none;
-    box-shadow: inset 0 0 0 4px rgba(46, 204, 113, 0.8);
+    box-shadow: inset 0 0 0 5px rgba(30, 30, 30, 0.3);
 }
 
 .square.threatened {
     box-shadow: inset 0 0 0 3px rgba(231, 76, 60, 0.8);
-}
-
-/* ---------- Botão ---------- */
-#restartButton {
-    width: 100%;
-    min-height: 46px;
-    padding: 12px 20px;
-    border: none;
-    border-radius: 6px;
-    background-color: #f39c12;
-    color: #111;
-    font-weight: bold;
-    font-size: 16px;
-    cursor: pointer;
-    touch-action: manipulation;
-    transition: background-color 0.2s ease;
-}
-
-#restartButton:active {
-    background-color: #ffb347;
 }
 
 /* ---------- Barra lateral ---------- */
@@ -149,31 +296,29 @@ main {
     display: flex;
     flex-direction: column;
     width: var(--tabuleiro);
-    height: clamp(330px, 50vh, 440px);
-    padding: 15px;
-    background-color: #262522;
-    border-radius: 5px;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    padding: 14px;
+    background-color: var(--cartao);
+    border: 1px solid var(--linha);
+    border-radius: 10px;
 }
 
-/* ---------- Modos de jogo ---------- */
+/* Modos de jogo */
 .modos {
     display: flex;
     gap: 4px;
     padding: 4px;
     margin-bottom: 12px;
-    background-color: #1b1a18;
-    border-radius: 6px;
+    background-color: var(--fundo);
+    border-radius: 8px;
 }
 
 .modos button,
 .escolha-cor button,
 .caixa-link button {
-    font: inherit;
     font-size: 13px;
-    font-weight: bold;
+    font-weight: 600;
     border: none;
-    border-radius: 4px;
+    border-radius: 6px;
     cursor: pointer;
     touch-action: manipulation;
     transition: background-color 0.2s, color 0.2s;
@@ -181,20 +326,23 @@ main {
 
 .modos button {
     flex: 1 1 0;
-    white-space: nowrap;
     min-height: 38px;
     padding: 6px 4px;
+    white-space: nowrap;
     background: none;
-    color: #9a9890;
+    color: var(--apagado);
 }
 
 .modos button.ativo {
-    background-color: #f39c12;
-    color: #111;
+    background-color: var(--laranja);
+    color: #1b1b20;
 }
 
 .painel-modo {
     margin-bottom: 12px;
+    padding: 10px;
+    background-color: var(--cartao-claro);
+    border-radius: 8px;
 }
 
 .painel-modo[hidden],
@@ -204,14 +352,14 @@ main {
 }
 
 .status-modo {
-    margin: 0 0 8px;
+    margin: 0;
     font-size: 13px;
     line-height: 1.4;
-    color: #dadada;
 }
 
-.status-modo:empty {
-    display: none;
+.status-modo:not(:empty) + .caixa-link:not([hidden]),
+.status-modo:not(:empty) ~ .escolha-cor:not([hidden]) {
+    margin-top: 8px;
 }
 
 .caixa-link {
@@ -223,17 +371,17 @@ main {
     flex: 1;
     min-width: 0;
     padding: 8px;
-    border: 1px solid #3d3b36;
-    border-radius: 4px;
-    background-color: #1b1a18;
-    color: #dadada;
+    border: 1px solid var(--linha);
+    border-radius: 6px;
+    background-color: var(--fundo);
+    color: var(--texto);
     font-size: 12px;
 }
 
 .caixa-link button {
     padding: 8px 12px;
-    background-color: #312e2b;
-    color: #dadada;
+    background-color: var(--laranja);
+    color: #1b1b20;
 }
 
 .escolha-cor {
@@ -241,7 +389,7 @@ main {
     align-items: center;
     gap: 6px;
     font-size: 13px;
-    color: #9a9890;
+    color: var(--apagado);
 }
 
 .escolha-cor span {
@@ -250,65 +398,94 @@ main {
 
 .escolha-cor button {
     padding: 7px 10px;
-    background-color: #312e2b;
-    color: #dadada;
+    background-color: var(--fundo);
+    color: var(--texto);
 }
 
 .escolha-cor button.ativo {
     background-color: #eadeca;
-    color: #111;
+    color: #1b1b20;
 }
 
+/* Histórico */
 .sidebar h3 {
-    margin: 0 0 8px;
-    padding-bottom: 10px;
-    text-align: center;
-    font-size: 16px;
-    color: #bababa;
-    border-bottom: 1px solid #3d3b36;
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--apagado);
 }
 
 .move-history {
-    flex: 1;
-    min-height: 0;
+    height: clamp(150px, 30vh, 260px);
     overflow-y: auto;
-    padding-right: 5px;
+    margin-bottom: 12px;
     font-size: 14px;
+    font-variant-numeric: tabular-nums;
 }
 
 .move-row {
-    display: flex;
-    padding: 6px 0;
-    border-bottom: 1px solid #2d2b27;
+    display: grid;
+    grid-template-columns: 38px 1fr 1fr;
+    align-items: center;
+    padding: 2px 4px;
+    border-radius: 4px;
+}
+
+.move-row:nth-child(odd) {
+    background-color: rgba(255, 255, 255, 0.03);
 }
 
 .move-number {
-    width: 40px;
-    color: #757575;
-    font-weight: bold;
+    color: var(--apagado);
 }
 
 .move-white,
 .move-black {
-    flex: 1;
+    padding: 4px 6px;
+    border-radius: 4px;
+}
+
+.move-white.atual,
+.move-black.atual {
+    background-color: rgba(243, 156, 18, 0.2);
+    color: #fff;
+    font-weight: 600;
 }
 
 .empty-history {
     margin-top: 20px;
     text-align: center;
-    font-style: italic;
-    color: #757575;
+    font-size: 13px;
+    color: var(--apagado);
 }
 
-.sidebar-divider {
-    margin: 10px 0;
-    border: 0;
-    border-top: 1px solid #3d3b36;
+/* Botão de nova partida */
+#restartButton {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 20px;
+    border: 1px solid var(--linha);
+    border-radius: 8px;
+    background-color: var(--cartao-claro);
+    color: var(--texto);
+    font-weight: 600;
+    font-size: 15px;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color 0.2s, border-color 0.2s;
 }
 
+#restartButton:active {
+    background-color: #3a3842;
+}
+
+/* Links */
 .profile-links {
     display: flex;
     gap: 8px;
+    margin-top: 10px;
 }
 
 .profile-links a {
@@ -317,47 +494,104 @@ main {
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-height: 44px;
+    min-height: 40px;
     padding: 8px 10px;
-    border-radius: 4px;
-    background-color: #312e2b;
-    color: #dadada;
+    border-radius: 8px;
+    color: var(--apagado);
     text-decoration: none;
-    font-weight: bold;
-    font-size: 14px;
-    transition: background-color 0.2s;
+    font-weight: 600;
+    font-size: 13px;
+    transition: color 0.2s, background-color 0.2s;
 }
 
 .profile-links img {
-    width: 18px;
-    height: 18px;
-    filter: invert(100%);
+    width: 16px;
+    height: 16px;
+    filter: invert(60%);
 }
 
 /* Hover só em quem tem mouse (no celular o hover fica "preso") */
 @media (hover: hover) {
     #restartButton:hover {
-        background-color: #ffb347;
+        border-color: var(--laranja);
     }
 
     .profile-links a:hover {
-        background-color: #45413c;
-        color: #fff;
+        background-color: var(--cartao-claro);
+        color: var(--texto);
     }
 
     .modos button:not(.ativo):hover,
-    .escolha-cor button:not(.ativo):hover,
+    .escolha-cor button:not(.ativo):hover {
+        background-color: var(--cartao-claro);
+        color: var(--texto);
+    }
+
     .caixa-link button:hover {
-        background-color: #45413c;
-        color: #fff;
+        background-color: #ffb347;
     }
 }
 
-/* ---------- Computador: tabuleiro e histórico lado a lado ---------- */
+/* ---------- Computador: tabuleiro e painel lado a lado ---------- */
 @media (min-width: 860px) {
     :root {
         --lateral: 310px;
-        --tabuleiro: min(calc(100vw - var(--lateral) - 80px), calc(100vh - 150px), 760px);
+        /* altura livre = tela - topo - faixas dos jogadores - folga */
+        --tabuleiro: min(calc(100vw - var(--lateral) - 80px), calc(100vh - 190px), 760px);
+    }
+
+    .game-container {
+        flex-direction: row;
+        justify-content: center;
+        align-items: flex-start;
+    }
+
+    .topo {
+        max-width: calc(var(--tabuleiro) + var(--lateral) + var(--espaco) + 8px);
+    }
+
+    .sidebar {
+        width: var(--lateral);
+        height: calc(var(--tabuleiro) + 2 * var(--faixa) + 16px); /* mesma altura do tabuleiro com as faixas */
+        min-height: 420px;
+    }
+
+    .move-history {
+        flex: 1;
+        height: auto;
+        min-height: 0;
+    }
+}
+
+/* ---------- Celular deitado (tela baixa e larga) ---------- */
+@media (orientation: landscape) and (max-height: 560px) {
+    :root {
+        --lateral: 250px;
+        --espaco: 14px;
+        --faixa: 26px;
+        --tabuleiro: min(calc(100vh - 24px - 2 * var(--faixa) - 8px), calc(100vw - var(--lateral) - 60px));
+    }
+
+    body {
+        padding: 12px;
+    }
+
+    .topo,
+    .profile-links {
+        display: none; /* sem espaço sobrando; voltam com o celular em pé */
+    }
+
+    .board-wrapper {
+        gap: 4px;
+    }
+
+    .jogador {
+        font-size: 12px;
+    }
+
+    .capturadas img {
+        width: 16px;
+        height: 16px;
     }
 
     .game-container {
@@ -368,65 +602,9 @@ main {
 
     .sidebar {
         width: var(--lateral);
-        height: calc(var(--tabuleiro) + 58px); /* mesma altura do tabuleiro + botão */
-        min-height: 320px;
-    }
-}
-
-/* ---------- Celular deitado (tela baixa e larga) ---------- */
-@media (orientation: landscape) and (max-height: 560px) {
-    :root {
-        --lateral: 240px;
-        --espaco: 14px;
-        --tabuleiro: min(calc(100vh - 24px), calc(100vw - var(--lateral) - 60px));
-    }
-
-    body {
-        padding: 12px;
-    }
-
-    header {
-        display: none; /* sem espaço sobrando; o título volta com o celular em pé */
-    }
-
-    /* Tabuleiro à esquerda; histórico e botão empilhados à direita */
-    .game-container {
-        display: grid;
-        grid-template-columns: var(--tabuleiro) var(--lateral);
-        grid-template-rows: 1fr auto;
-        justify-content: center;
-        align-items: stretch;
-        column-gap: var(--espaco);
-        row-gap: 10px;
-        height: var(--tabuleiro);
-    }
-
-    .board-wrapper {
-        display: contents;
-    }
-
-    #board {
-        grid-column: 1;
-        grid-row: 1 / 3;
-    }
-
-    .sidebar {
-        grid-column: 2;
-        grid-row: 1;
-        width: auto;
-        height: auto;
+        height: calc(var(--tabuleiro) + 2 * var(--faixa) + 8px);
         min-height: 0;
         padding: 10px;
-    }
-
-    #restartButton {
-        grid-column: 2;
-        grid-row: 2;
-    }
-
-    .sidebar-divider,
-    .profile-links {
-        display: none; /* pouco espaço: os links ficam só com o celular em pé */
     }
 
     .modos {
@@ -438,13 +616,21 @@ main {
         font-size: 12px;
     }
 
-    .sidebar h3 {
-        font-size: 14px;
+    .painel-modo {
+        margin-bottom: 8px;
+        padding: 8px;
     }
 
-    .profile-links a {
+    .move-history {
+        flex: 1;
+        height: auto;
+        min-height: 0;
+        margin-bottom: 8px;
+    }
+
+    #restartButton {
         min-height: 38px;
-        font-size: 12px;
+        font-size: 14px;
     }
 }
 
@@ -452,13 +638,13 @@ main {
 @supports (height: 100dvh) {
     @media (min-width: 860px) {
         :root {
-            --tabuleiro: min(calc(100vw - var(--lateral) - 80px), calc(100dvh - 150px), 760px);
+            --tabuleiro: min(calc(100vw - var(--lateral) - 80px), calc(100dvh - 190px), 760px);
         }
     }
 
     @media (orientation: landscape) and (max-height: 560px) {
         :root {
-            --tabuleiro: min(calc(100dvh - 24px), calc(100vw - var(--lateral) - 60px));
+            --tabuleiro: min(calc(100dvh - 24px - 2 * var(--faixa) - 8px), calc(100vw - var(--lateral) - 60px));
         }
     }
 }
