@@ -605,6 +605,13 @@ main {
     cursor: pointer;
 }
 
+.janela-dica .link-pgn {
+    margin: 0;
+    padding: 4px 2px;
+    font-size: 12px;
+    color: var(--texto);
+}
+
 /* Peças da promoção */
 .opcoes-promocao {
     display: grid;

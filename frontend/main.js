@@ -67,6 +67,7 @@ const DURACAO_MOVIMENTO = 220;
 let partidaEncerrada = false;
 let escolhendoPromocao = false;
 let resultadoPartida = "*";
+let resultadoTexto = "";
 
 function obterCorDaPeca(peca) {
     if (peca === "") return null;
@@ -600,6 +601,7 @@ function reiniciarJogo() {
     registroJogadas = [];
     partidaEncerrada = false;
     resultadoPartida = "*";
+    resultadoTexto = "";
     fecharFimDeJogo();
     if (escolhendoPromocao) {
         aoEscolherPromocao = null;
@@ -853,6 +855,7 @@ function mostrarFimDeJogo(vencedor) {
     if (vencedor) {
         resultadoPartida = vencedor === "W" ? "1-0" : "0-1";
         const cor = vencedor === "W" ? "Brancas" : "Pretas";
+        resultadoTexto = `Vitória das ${cor} por xeque-mate`;
         titulo = "Xeque-mate!";
         if (modoJogo !== "local") {
             texto = vencedor === minhaCor ? `Você venceu de ${cor}.` : `Vitória das ${cor}.`;
@@ -861,6 +864,7 @@ function mostrarFimDeJogo(vencedor) {
         }
     } else {
         resultadoPartida = "1/2-1/2";
+        resultadoTexto = "Empate por afogamento";
         titulo = "Empate";
         texto = "Afogamento: o rei não está em xeque, mas não há nenhuma jogada possível.";
     }
@@ -871,7 +875,7 @@ function mostrarFimDeJogo(vencedor) {
     document.getElementById("tituloFim").textContent = titulo;
     document.getElementById("textoFim").textContent = texto;
     janelaFim.hidden = false;
-    document.getElementById("baixarPgn").focus();
+    document.getElementById("baixarTxt").focus();
     atualizarBotaoSalvar();
 }
 
@@ -927,23 +931,53 @@ function gerarPgn() {
     return `${cabecalho}\n\n${linhas.join("\n")}\n`;
 }
 
-function baixarPgn() {
+// Texto simples em português, para abrir em qualquer bloco de notas
+function gerarTexto() {
     const agora = new Date();
     const dois = n => String(n).padStart(2, "0");
-    const nome = `partida-xadrez-${agora.getFullYear()}-${dois(agora.getMonth() + 1)}-${dois(agora.getDate())}-${dois(agora.getHours())}h${dois(agora.getMinutes())}.pgn`;
+    const data = `${dois(agora.getDate())}/${dois(agora.getMonth() + 1)}/${agora.getFullYear()} ${dois(agora.getHours())}:${dois(agora.getMinutes())}`;
 
-    const arquivo = new Blob([gerarPgn()], { type: "application/x-chess-pgn" });
+    const linhas = [
+        "Partida no Chess System",
+        "https://joaopaulodantas.github.io/Chess-System/frontend/",
+        "",
+        `Data: ${data}`
+    ];
+    // no modo de 2 jogadores no mesmo aparelho não há nomes para mostrar
+    if (modoJogo !== "local") {
+        linhas.push(`Brancas: ${nomeNoPgn("W")}`, `Pretas: ${nomeNoPgn("B")}`);
+    }
+    linhas.push(`Resultado: ${resultadoTexto || "Partida em andamento"}`, "", "Jogadas:");
+
+    for (let i = 0; i < registroJogadas.length; i += 2) {
+        const branca = notacaoJogada(registroJogadas[i], "pt");
+        const preta = registroJogadas[i + 1] ? notacaoJogada(registroJogadas[i + 1], "pt") : "";
+        linhas.push(`${String(i / 2 + 1).padStart(3, " ")}. ${branca.padEnd(10, " ")}${preta}`.trimEnd());
+    }
+
+    linhas.push("", "Legenda: R = Rei, D = Dama, T = Torre, B = Bispo, C = Cavalo; x = captura, + = xeque, # = xeque-mate, O-O = roque.");
+    return linhas.join("\r\n") + "\r\n";
+}
+
+function nomeDoArquivo(extensao) {
+    const agora = new Date();
+    const dois = n => String(n).padStart(2, "0");
+    return `partida-xadrez-${agora.getFullYear()}-${dois(agora.getMonth() + 1)}-${dois(agora.getDate())}-${dois(agora.getHours())}h${dois(agora.getMinutes())}.${extensao}`;
+}
+
+function baixarArquivo(conteudo, extensao, tipo) {
+    const arquivo = new Blob([conteudo], { type: tipo });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(arquivo);
-    link.download = nome;
+    link.download = nomeDoArquivo(extensao);
     document.body.appendChild(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-async function copiarPgn(botao) {
-    const texto = gerarPgn();
+async function copiarJogadas(botao) {
+    const texto = gerarTexto();
     try {
         await navigator.clipboard.writeText(texto);
     } catch (e) {
@@ -959,13 +993,14 @@ async function copiarPgn(botao) {
     setTimeout(() => { botao.textContent = original; }, 1500);
 }
 
-document.getElementById("baixarPgn").addEventListener("click", baixarPgn);
-document.getElementById("copiarPgn").addEventListener("click", e => copiarPgn(e.currentTarget));
+document.getElementById("baixarTxt").addEventListener("click", () => baixarArquivo(gerarTexto(), "txt", "text/plain;charset=utf-8"));
+document.getElementById("baixarPgn").addEventListener("click", () => baixarArquivo(gerarPgn(), "pgn", "application/x-chess-pgn"));
+document.getElementById("copiarJogadas").addEventListener("click", e => copiarJogadas(e.currentTarget));
 document.getElementById("novaPartidaFim").addEventListener("click", () => restartButton.click());
 document.getElementById("verTabuleiro").addEventListener("click", fecharFimDeJogo);
 botaoSalvarJogadas.addEventListener("click", () => {
     janelaFim.hidden = false;
-    document.getElementById("baixarPgn").focus();
+    document.getElementById("baixarTxt").focus();
 });
 janelaFim.addEventListener("click", e => {
     if (e.target === janelaFim) fecharFimDeJogo();

@@ -19,7 +19,7 @@ O grande desafio técnico deste projeto foi traduzir a lógica matemática e as 
 - **Histórico em Notação Oficial:** Um painel lateral que monitora o fluxo de turnos e traduz as jogadas da matriz para a notação oficial do xadrez em tempo real (ex: `e4`, `Nf3`).
 - **Jogar online com um amigo:** escolha "Online", copie o link da sala e mande para outra pessoa. Cada um joga no seu aparelho; a conexão é direta entre os dois navegadores (PeerJS/WebRTC), sem servidor próprio.
 - **Jogar contra o computador:** usa o motor Stockfish 11 (licença GPL), carregado de um CDN e rodando no próprio navegador, no nível 1 de 20 (cerca de 1500 de rating). Dá para escolher jogar de Brancas ou Pretas.
-- **Salvar a partida:** no fim do jogo (xeque-mate ou afogamento) dá para baixar as jogadas em um arquivo .pgn, que abre no Lichess, Chess.com e outros programas de xadrez, ou copiar as jogadas.
+- **Salvar a partida:** no fim do jogo (xeque-mate ou afogamento) dá para baixar as jogadas em um arquivo .txt, copiar as jogadas ou baixar em .pgn para rever a partida no Lichess ou Chess.com.
 
 ## 🎯 Próximos Objetivos
 
